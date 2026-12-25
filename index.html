@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>#GraceSourceCode // Kinetic Calligram v2.4</title>
+  <title>#GraceSourceCode // Kinetic Calligram v2.5</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23f472b6'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,700;1,6..96,500;1,6..96,700&family=Cinzel:wght@500;600;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #06060b;
@@ -26,7 +26,7 @@
       overflow: hidden;
       background: var(--bg);
       color: var(--text);
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-family: "Cinzel", Georgia, serif;
     }
     body {
       display: grid;
@@ -49,6 +49,10 @@
       padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
     }
     .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+    .brand strong {
+      font-family: "Cinzel Decorative", "Cinzel", Georgia, serif;
+      letter-spacing: 0.04em;
+    }
     .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     button, select {
       background: #151a26;
@@ -56,11 +60,14 @@
       border: 1px solid var(--border);
       border-radius: 7px;
       padding: 5px 9px;
-      font-size: 12px;
+      font-family: "Cinzel", Georgia, serif;
+      font-size: 11.5px;
+      letter-spacing: 0.03em;
       cursor: pointer;
     }
     button:hover, button:active { border-color: var(--pulse); }
     .badge {
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
       font-size: 11px;
       padding: 2px 7px;
       border-radius: 999px;
@@ -89,7 +96,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 7px 10px;
-      font-family: "Cormorant Garamond", Georgia, serif;
+      font-family: "Bodoni Moda", Georgia, serif;
       font-size: 16px;
       letter-spacing: 0.02em;
     }
@@ -99,7 +106,7 @@
       header { padding: 6px 10px; }
       footer { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
       .brand { font-size: 13px; }
-      button, select { padding: 5px 8px; font-size: 11.5px; }
+      button, select { padding: 5px 8px; font-size: 11px; }
       textarea { height: 48px; font-size: 15px; }
     }
   </style>
@@ -123,7 +130,7 @@
 
   <footer>
     <div class="console-wrap">
-      <textarea id="editor" placeholder="Type naturally—words drive the pop-pulse, colors, and spine choreography..."></textarea>
+      <textarea id="editor" placeholder="Type naturally—words drive the pop-pulse, shimmer tails, and hourglass choreography..."></textarea>
       <div class="playback-row">
         <button id="playBtn" type="button">Play Back</button>
         <button id="recBtn" type="button">REC</button>
@@ -139,17 +146,18 @@
   </footer>
 
   <script>
-    const SAMPLE = "#GraceSourceCode ... wave, spin, haha! twerk - drift -> collapse into a rhythm for the hell of it... grace ✨ needs some loving, so watch it dance.";
+    const SAMPLE = "GraceSourceCode ... type, smash, smash, smash, haha! twerk - drift -> collapse into a rhythm for the hell of it... fall from grace just to rise to the occasion ✨ but watch her dance";
     const EMOJI_RE = /\p{Extended_Pictographic}/u;
     const LAUGH_RE = /(?:ha){2,}|(?:he){2,}|\blol\b|\blmao\b|\brofl\b|😂|🤣/i;
-    const SPINE_WINDOW = 26;
-    const CALLIGRAM_FONT = '"Cormorant Garamond", "Playfair Display", Georgia, serif';
+    const SPINE_WINDOW = 28;
+    const BODY_FONT = '"Bodoni Moda", Georgia, serif';
+    const DISPLAY_FONT = '"Cinzel Decorative", "Cinzel", Georgia, serif';
+    const UI_SERIF = '"Cinzel", Georgia, serif';
 
-    // Semantic word clusters for natural prose choreography
     const CLUSTERS = {
-      drift:  { re: /(float|drift|glow|light|soft|breeze|wave|flow|ocean|calm|water|velvet|air)/, h1: 192, h2: 285, mode: "wave",  root: 293.66 },
-      heat:   { re: /(pulse|rush|shine|spark|rhythm|dance|fire|energy|3n3rg|gold|sun|hot|pop|twerk|bounce|shake|love|grace|angel|rose|pink)/, h1: 330, h2: 38, mode: "pulse", root: 329.63 },
-      curl:   { re: /(spin|turn|bend|curl|lean|sway|twirl|pirouette|coil|twist|orbit)/, h1: 288, h2: 330, mode: "spin",  root: 349.23 },
+      drift:  { re: /(float|drift|glow|light|soft|breeze|wave|flow|ocean|calm|water|velvet|air|rise)/, h1: 192, h2: 285, mode: "wave",  root: 293.66 },
+      heat:   { re: /(pulse|rush|shine|spark|rhythm|dance|fire|energy|3n3rg|gold|sun|hot|pop|twerk|bounce|shake|love|grace|angel|rose|pink|smash)/, h1: 330, h2: 38, mode: "pulse", root: 329.63 },
+      curl:   { re: /(spin|turn|bend|curl|lean|sway|twirl|pirouette|coil|twist|orbit|type)/, h1: 288, h2: 330, mode: "spin",  root: 349.23 },
       heavy:  { re: /(fall|sink|heavy|ache|dark|shadow|blood|storm|collapse|sad|night|alone|hell)/, h1: 350, h2: 22, mode: "kneel", root: 146.83 }
     };
 
@@ -174,6 +182,8 @@
     let filterNode = null;
     let destNode = null;
     let lastChordTime = 0;
+    let repeatStreak = 0;
+    let lastWord = "";
 
     const state = {
       hue: 330, targetHue: 330,
@@ -181,6 +191,7 @@
       mode: "velvet", modeTimer: 0,
       energy: 0.3,
       beatDuck: 0,
+      shimmerGlow: 0,
       cadencePulse: 0,
       spin: 0, spinVel: 0,
       lash: 0,
@@ -223,18 +234,18 @@
 
           filterNode = audioCtx.createBiquadFilter();
           filterNode.type = "lowpass";
-          filterNode.frequency.value = 1850;
-          filterNode.Q.value = 0.8;
+          filterNode.frequency.value = 1900;
+          filterNode.Q.value = 0.75;
 
           masterGain = audioCtx.createGain();
           masterGain.gain.value = 0.52;
 
           limiter = audioCtx.createDynamicsCompressor();
-          limiter.threshold.value = -10;
-          limiter.knee.value = 20;
+          limiter.threshold.value = -11;
+          limiter.knee.value = 22;
           limiter.ratio.value = 8;
           limiter.attack.value = 0.008;
-          limiter.release.value = 0.14;
+          limiter.release.value = 0.16;
 
           filterNode.connect(masterGain);
           masterGain.connect(limiter);
@@ -271,8 +282,28 @@
       audioStatus.className = running ? "badge ok" : "badge";
     }
 
-    // Soft pop-pulse dyad (no harsh per-key clicks)
-    function playPopPulse(rootFreq, duration = 0.28, vol = 0.16, withSub = false) {
+    function playShimmerTail(baseFreq, duration = 0.85, vol = 0.055) {
+      if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+      const now = audioCtx.currentTime;
+      [2, 3].forEach((mult, i) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(baseFreq * mult, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 1.015, now + duration);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(vol / (i + 1), now + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.onended = () => { osc.disconnect(); g.disconnect(); };
+        osc.start(now);
+        osc.stop(now + duration + 0.04);
+      });
+      state.shimmerGlow = Math.min(1.4, state.shimmerGlow + 0.8);
+    }
+
+    function playPopPulse(rootFreq, duration = 0.28, vol = 0.15, withSub = false, shimmer = false) {
       if (!soundEnabled) return;
       const nowMs = performance.now();
       if (nowMs - lastChordTime < 75) return;
@@ -281,14 +312,13 @@
       if (!audioCtx || audioCtx.state !== "running") return;
 
       const now = audioCtx.currentTime;
-      const ratios = [1, 1.5]; // warm fifth dyad
-      ratios.forEach((ratio, idx) => {
+      [1, 1.5].forEach((ratio, idx) => {
         const osc = audioCtx.createOscillator();
         const g = audioCtx.createGain();
         osc.type = idx === 0 ? "triangle" : "sine";
         osc.frequency.setValueAtTime(rootFreq * ratio, now);
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.exponentialRampToValueAtTime(vol * (idx === 0 ? 1 : 0.65), now + 0.015);
+        g.gain.exponentialRampToValueAtTime(vol * (idx === 0 ? 1 : 0.62), now + 0.016);
         g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
         osc.connect(g);
         g.connect(filterNode);
@@ -301,25 +331,26 @@
         const sub = audioCtx.createOscillator();
         const sg = audioCtx.createGain();
         sub.type = "sine";
-        sub.frequency.setValueAtTime(98, now);
-        sub.frequency.exponentialRampToValueAtTime(55, now + 0.22);
+        sub.frequency.setValueAtTime(84, now);
+        sub.frequency.exponentialRampToValueAtTime(50, now + 0.26);
         sg.gain.setValueAtTime(0.0001, now);
-        sg.gain.exponentialRampToValueAtTime(0.22, now + 0.012);
-        sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        sg.gain.exponentialRampToValueAtTime(0.15, now + 0.016);
+        sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
         sub.connect(sg);
         sg.connect(masterGain);
         sub.onended = () => { sub.disconnect(); sg.disconnect(); };
         sub.start(now);
-        sub.stop(now + 0.3);
+        sub.stop(now + 0.36);
       }
 
+      if (shimmer) playShimmerTail(rootFreq, 0.9, 0.05);
       state.beatDuck = 1.0;
     }
 
     function playTestChord() {
       unlockAudio();
       lastChordTime = 0;
-      playPopPulse(261.63, 0.42, 0.24, true);
+      playPopPulse(261.63, 0.42, 0.2, true, true);
     }
 
     function setMode(name, duration = 2.6) {
@@ -329,12 +360,12 @@
     }
 
     function scoreRecentMood(text) {
-      const recent = text.slice(-60).toLowerCase();
+      const recent = text.slice(-64).toLowerCase();
       if (/\bhell\b/.test(recent)) return { h1: 4, h2: 24, cluster: "heavy" };
       for (const [key, cfg] of Object.entries(CLUSTERS)) {
         if (cfg.re.test(recent)) return { h1: cfg.h1, h2: cfg.h2, cluster: key };
       }
-      return { h1: 330, h2: 295, cluster: null }; // Neon pink home
+      return { h1: 330, h2: 295, cluster: null };
     }
 
     function pushWhisper(word) {
@@ -343,9 +374,9 @@
         text: word,
         x: rect.width * (0.14 + Math.random() * 0.72),
         y: rect.height * (0.18 + Math.random() * 0.62),
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: -0.22 - Math.random() * 0.24,
-        alpha: 0.42,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: -0.2 - Math.random() * 0.22,
+        alpha: 0.45,
         hue: state.hue
       });
       if (whispers.length > 9) whispers.shift();
@@ -358,16 +389,16 @@
       for (let i = 0; i < count; i++) {
         const side = i % 2 === 0 ? -1 : 1;
         sparks.push({
-          x: cx + side * (22 + Math.random() * 28),
-          y: cy - 16 + (Math.random() - 0.5) * 44,
-          vx: side * (1.5 + Math.random() * 4.0),
-          vy: -1.4 - Math.random() * 3.0,
+          x: cx + side * (24 + Math.random() * 34),
+          y: cy - 16 + (Math.random() - 0.5) * 48,
+          vx: side * (1.4 + Math.random() * 3.8),
+          vy: -1.3 - Math.random() * 2.8,
           life: 1,
           size: 2 + Math.random() * 3.0,
           hue
         });
       }
-      if (sparks.length > 130) sparks.splice(0, sparks.length - 130);
+      if (sparks.length > 140) sparks.splice(0, sparks.length - 140);
     }
 
     function triggerChoreography(text, record = true) {
@@ -389,15 +420,20 @@
       state.targetHue = mood.h1;
       state.targetSecHue = mood.h2;
 
-      // Word-boundary pop-pulse & semantic choreography
       const tokens = text.trim().split(/\s+/).filter(Boolean);
       const completed = /\s$/.test(text) ? tokens.length : Math.max(0, tokens.length - 1);
       if (completed > lastCompletedWords && tokens.length >= 1) {
-        const word = (tokens[completed - 1] || "").toLowerCase();
-        if (word.length > 1) pushWhisper(tokens[completed - 1]);
+        const rawWord = tokens[completed - 1] || "";
+        const word = rawWord.toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (rawWord.length > 1) pushWhisper(rawWord);
 
-        let root = 261.63 + (word.length % 5) * 26;
+        repeatStreak = word && word === lastWord ? repeatStreak + 1 : 0;
+        lastWord = word;
+        const stepMult = 1 + Math.min(3, repeatStreak) * 0.08;
+
+        let root = (261.63 + (word.length % 5) * 26) * stepMult;
         let withSub = false;
+        let shimmer = false;
 
         if (/\bhell\b/.test(word)) {
           setMode("kneel", 3.4);
@@ -406,59 +442,60 @@
           withSub = true;
         } else if (CLUSTERS.heavy.re.test(word)) {
           setMode("kneel", 2.2);
-          root = CLUSTERS.heavy.root;
+          root = CLUSTERS.heavy.root * stepMult;
           withSub = true;
         } else if (CLUSTERS.drift.re.test(word)) {
           setMode("wave", 2.6);
           state.kneel = 0;
-          root = CLUSTERS.drift.root;
+          root = CLUSTERS.drift.root * stepMult;
+          shimmer = true;
         } else if (CLUSTERS.curl.re.test(word)) {
           setMode("spin", 2.4);
           state.spinVel = 0.2;
           state.kneel = 0;
-          root = CLUSTERS.curl.root;
+          root = CLUSTERS.curl.root * stepMult;
         } else if (CLUSTERS.heat.re.test(word)) {
           setMode("pulse", 2.4);
           state.kneel = 0;
           state.wingBurst = Math.max(state.wingBurst, 0.72);
-          root = CLUSTERS.heat.root;
-          withSub = true;
+          root = CLUSTERS.heat.root * stepMult;
+          withSub = repeatStreak === 0;
+          shimmer = /grace|angel|spark|shine/.test(word);
         } else {
-          // Subtle living pulse for ordinary prose words
           state.wingBurst = Math.max(state.wingBurst, 0.35);
           state.spinVel += (completed % 2 === 0 ? 0.04 : -0.04);
           if (state.mode === "velvet") setMode("cadence", 1.8);
         }
-        playPopPulse(root, 0.3, 0.16, withSub);
+        playPopPulse(root, 0.3, 0.15 + repeatStreak * 0.015, withSub, shimmer);
       }
       lastCompletedWords = completed;
 
-      // Expressive punctuation & burst accents (secondary to words)
       if (EMOJI_RE.test(ch)) {
-        state.wingBurst = 1.25;
+        state.wingBurst = 1.3;
         state.flutter = Math.max(state.flutter, 1.5);
-        emitFeatherSparks(14, state.hue);
-        playPopPulse(392, 0.28, 0.18, false);
+        emitFeatherSparks(16, state.hue);
+        playPopPulse(392, 0.3, 0.16, false, true);
       } else if (ch === "!") {
         state.wingBurst = 1.4;
         state.lash = 1.0;
         emitFeatherSparks(18, state.secHue);
-        playPopPulse(440, 0.24, 0.19, true);
+        playPopPulse(440, 0.24, 0.18, true, true);
       } else if (LAUGH_RE.test(lower.slice(-18)) && text.length !== lastLaughLen) {
         lastLaughLen = text.length;
         state.flutter = 2.6;
         state.wingBurst = Math.max(state.wingBurst, 1.05);
         emitFeatherSparks(12, state.hue);
-        playPopPulse(369.99, 0.2, 0.16, false);
+        playPopPulse(369.99, 0.22, 0.15, false, true);
       } else if (text.slice(-3).includes("->")) {
         setMode("lash", 2.2);
         state.lash = 1.15;
         state.kneel = 0;
       } else if (text.slice(-3) === "...") {
         setMode("hover", 2.6);
-        state.wingBurst = Math.max(state.wingBurst, 0.8);
+        state.wingBurst = Math.max(state.wingBurst, 0.85);
+        playShimmerTail(329.63, 1.1, 0.045);
       } else if (ch === ".") {
-        playPopPulse(196, 0.36, 0.15, true);
+        playPopPulse(196, 0.36, 0.14, true, false);
       }
     }
 
@@ -514,7 +551,7 @@
         const url = URL.createObjectURL(new Blob(recordedChunks, { type: "video/webm" }));
         const a = document.createElement("a");
         a.href = url;
-        a.download = "grace-source-code-v2.4.webm";
+        a.download = "grace-source-code-v2.5.webm";
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
       };
@@ -533,6 +570,8 @@
       stopPlayback();
       editor.value = "";
       lastText = "";
+      lastWord = "";
+      repeatStreak = 0;
       lastCompletedWords = 0;
       events = [];
       sparks.length = 0;
@@ -548,8 +587,10 @@
       events = chars.map((_, i) => {
         const slice = chars.slice(0, i + 1).join("");
         const isHell = /\bhell\b/i.test(slice.slice(-6));
+        const isArrow = slice.slice(-2) === "->";
         const isPause = /[.!?…]$/.test(slice);
-        return { text: slice, delta: isHell ? 260 : isPause ? 170 : 76 };
+        const delta = isHell ? 300 : isArrow ? 210 : isPause ? 185 : 74;
+        return { text: slice, delta };
       });
       startPlayback();
     });
@@ -561,20 +602,20 @@
       const breath = Math.sin(time * 0.003) * (0.14 + state.cadencePulse * 0.14);
       const flap = Math.sin(time * 0.022) * state.wingBurst * 0.45 + Math.sin(time * 0.05) * state.flutter * 0.25 + breath;
       const droop = state.kneel * 0.55;
-      const spread = 0.62 + state.wingBurst * 0.44 - droop * 0.3;
+      const spread = 0.64 + state.wingBurst * 0.44 - droop * 0.3;
 
       ctx.save();
       ctx.translate(cx + side * 24, cy - 12 + state.kneel * 28);
       for (let i = 0; i < 6; i++) {
-        const len = (145 - i * 16) * spread;
+        const len = (154 - i * 17) * spread;
         const angle = side * (0.22 + i * 0.14 + flap * (0.45 + i * 0.1)) + side * droop;
         ctx.save();
         ctx.rotate(angle);
         const grad = ctx.createLinearGradient(0, 0, side * len, -len * 0.35);
-        grad.addColorStop(0, `hsla(${state.hue}, 96%, 76%, ${0.72 - i * 0.09})`);
-        grad.addColorStop(1, `hsla(${state.secHue}, 96%, 78%, 0)`);
+        grad.addColorStop(0, `hsla(${state.hue}, 96%, 76%, ${0.74 - i * 0.09})`);
+        grad.addColorStop(1, `hsla(${state.secHue}, 96%, 80%, 0)`);
         ctx.strokeStyle = grad;
-        ctx.lineWidth = Math.max(1.1, 3.0 - i * 0.38);
+        ctx.lineWidth = Math.max(1.1, 3.1 - i * 0.38);
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.quadraticCurveTo(side * len * 0.56, -len * 0.54, side * len, -len * 0.12);
@@ -599,6 +640,7 @@
       state.secHue += (state.targetSecHue - state.secHue) * 0.055;
       state.energy = Math.max(0.24, state.energy * 0.988);
       state.beatDuck = Math.max(0, state.beatDuck - dt * 2.8);
+      state.shimmerGlow = Math.max(0, state.shimmerGlow - dt * 0.7);
       state.cadencePulse = Math.max(0, state.cadencePulse - dt * 0.8);
       state.wingBurst = Math.max(0, state.wingBurst * 0.95);
       state.flutter = Math.max(0, state.flutter - dt * 1.4);
@@ -618,24 +660,24 @@
       const cx = w * 0.5;
       const baseY = h * 0.48 + state.kneel * Math.min(80, h * 0.16);
 
-      // Ambient breathing aura with pop-pulse swell
-      const auraR = Math.min(w, h) * (0.42 + state.beatDuck * 0.05);
+      // Ambient breathing aura + shimmer bloom
+      const auraR = Math.min(w, h) * (0.42 + state.beatDuck * 0.05 + state.shimmerGlow * 0.06);
       const aura = ctx.createRadialGradient(cx, baseY, 10, cx, baseY, auraR);
-      aura.addColorStop(0, `hsla(${state.hue}, 100%, 62%, ${0.14 + state.energy * 0.07 + state.beatDuck * 0.06})`);
+      aura.addColorStop(0, `hsla(${state.hue}, 100%, 64%, ${0.15 + state.energy * 0.07 + state.beatDuck * 0.05 + state.shimmerGlow * 0.06})`);
       aura.addColorStop(1, "rgba(6, 6, 11, 0)");
       ctx.fillStyle = aura;
       ctx.fillRect(0, 0, w, h);
 
-      // Editorial serif whispers drifting in background
+      // Drifting Cinzel whispers
       for (let i = whispers.length - 1; i >= 0; i--) {
         const wh = whispers[i];
         wh.x += wh.vx;
         wh.y += wh.vy;
-        wh.alpha -= dt * 0.06;
+        wh.alpha -= dt * 0.058;
         if (wh.alpha <= 0) { whispers.splice(i, 1); continue; }
         ctx.save();
-        ctx.font = `italic 500 16px ${CALLIGRAM_FONT}`;
-        ctx.fillStyle = `hsla(${wh.hue}, 90%, 80%, ${wh.alpha})`;
+        ctx.font = `500 14px ${UI_SERIF}`;
+        ctx.fillStyle = `hsla(${wh.hue}, 92%, 82%, ${wh.alpha})`;
         ctx.fillText(wh.text, wh.x, wh.y);
         ctx.restore();
       }
@@ -643,25 +685,24 @@
       // Halo ring
       ctx.save();
       ctx.translate(cx, baseY - Math.min(138, h * 0.27) + state.kneel * 36);
-      ctx.strokeStyle = `hsla(${state.secHue}, 98%, 82%, 0.7)`;
-      ctx.lineWidth = 1.8;
-      ctx.shadowColor = `hsla(${state.hue}, 100%, 68%, 0.85)`;
-      ctx.shadowBlur = 12;
+      ctx.strokeStyle = `hsla(${state.secHue}, 98%, 84%, ${0.7 + state.shimmerGlow * 0.2})`;
+      ctx.lineWidth = 1.9;
+      ctx.shadowColor = `hsla(${state.hue}, 100%, 70%, 0.9)`;
+      ctx.shadowBlur = 14 + state.shimmerGlow * 10;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 56 + state.wingBurst * 16 + state.beatDuck * 8, 12, Math.sin(time * 0.002) * 0.1, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 58 + state.wingBurst * 16 + state.beatDuck * 8, 12.5, Math.sin(time * 0.002) * 0.1, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      // Calligraphic feathered wings
+      // Calligraphic wings
       drawWingCalligram(cx, baseY, -1, time);
       drawWingCalligram(cx, baseY, 1, time);
 
-      // Sliding-window hourglass editorial serif spine
+      // Hourglass body fill in Bodoni Moda (curved bands across bust, waist, hips, hem)
       const rawText = (editor.value || "Grace").trim();
-      const allGlyphs = Array.from(rawText);
-      const glyphs = allGlyphs.slice(-SPINE_WINDOW);
+      const glyphs = Array.from(rawText).slice(-SPINE_WINDOW);
       const count = Math.max(1, glyphs.length);
-      const spineHeight = Math.min(255, h * 0.56) * (1 - state.kneel * 0.28);
+      const bodyHeight = Math.min(265, h * 0.58) * (1 - state.kneel * 0.26);
 
       ctx.save();
       ctx.textAlign = "center";
@@ -669,27 +710,33 @@
 
       for (let i = 0; i < count; i++) {
         const t = count === 1 ? 0.5 : i / (count - 1);
-        const y = baseY - spineHeight * 0.5 + t * spineHeight;
+        const y = baseY - bodyHeight * 0.5 + t * bodyHeight;
 
-        const waistPinch = Math.sin(t * Math.PI * 3) * 20;
+        // Hourglass width profile: full bust/shoulder, pinched waist, flared hip, tapered hem
+        const hourglass = Math.sin(t * Math.PI * 2.15) * 0.5 + 0.5;
+        const bandSpread = (18 + hourglass * 42) * (1 - state.kneel * 0.2);
+        const bandSlot = ((i % 3) - 1) * (bandSpread * 0.55);
+
         const cadenceWave = Math.sin(t * Math.PI * 2 - time * 0.007) * (6 + state.cadencePulse * 14);
-        const waveAmp = state.mode === "wave" ? Math.sin(t * Math.PI * 2.5 - time * 0.012) * 42 : 0;
-        const pulseAmp = state.mode === "pulse" ? Math.sin(t * Math.PI * 2 + time * 0.018) * (16 + state.beatDuck * 14) : 0;
-        const lashAmp = state.lash * Math.sin(t * Math.PI) * 90;
-        const spinAmp = Math.cos(state.spin + t * Math.PI * 2) * (state.mode === "spin" ? 64 : 12);
+        const waveAmp = state.mode === "wave" ? Math.sin(t * Math.PI * 2.5 - time * 0.012) * 40 : 0;
+        const pulseAmp = state.mode === "pulse" ? Math.sin(t * Math.PI * 2 + time * 0.018) * (15 + state.beatDuck * 13) : 0;
+        const lashAmp = state.lash * Math.sin(t * Math.PI) * 86;
+        const spinAmp = Math.cos(state.spin + t * Math.PI * 2) * (state.mode === "spin" ? 60 : 10);
         const hoverAmp = state.mode === "hover" ? Math.sin(time * 0.004 + t * 4) * 14 : 0;
-        const flutterAmp = state.flutter > 0 ? Math.sin(time * 0.06 + i) * state.flutter * 5 : 0;
+        const flutterAmp = state.flutter > 0 ? Math.sin(time * 0.06 + i) * state.flutter * 4.5 : 0;
 
-        const x = cx + waistPinch * 0.42 + cadenceWave + waveAmp + pulseAmp + lashAmp + spinAmp + hoverAmp + flutterAmp;
-        const size = 22 + Math.sin(t * Math.PI) * 12 + state.beatDuck * 2.5;
-        const ch = glyphs[i];
-        const ageFade = 0.48 + t * 0.52;
+        const x = cx + bandSlot + cadenceWave + waveAmp + pulseAmp + lashAmp + spinAmp + hoverAmp + flutterAmp;
+        const size = 20 + hourglass * 14 + state.beatDuck * 2.2;
+        const isItalic = i % 2 === 1 || t > 0.72;
+        const weight = t > 0.32 && t < 0.72 ? "700" : "500";
+        const fontFamily = i === 0 && rawText.startsWith("#GraceSourceCode") ? DISPLAY_FONT : BODY_FONT;
+        const ageFade = 0.5 + t * 0.5;
 
-        ctx.shadowColor = `hsla(${state.hue}, 100%, 66%, 0.85)`;
-        ctx.shadowBlur = 13;
-        ctx.font = `${t > 0.35 && t < 0.7 ? "600" : "500"} ${size.toFixed(1)}px ${CALLIGRAM_FONT}`;
-        ctx.fillStyle = `hsla(${t < 0.5 ? state.hue : state.secHue}, 98%, ${74 + Math.sin(t * Math.PI) * 16}%, ${ageFade})`;
-        ctx.fillText(ch, x, y);
+        ctx.shadowColor = `hsla(${state.hue}, 100%, 68%, 0.85)`;
+        ctx.shadowBlur = 13 + state.shimmerGlow * 8;
+        ctx.font = `${isItalic ? "italic " : ""}${weight} ${size.toFixed(1)}px ${fontFamily}`;
+        ctx.fillStyle = `hsla(${t < 0.5 ? state.hue : state.secHue}, 98%, ${75 + Math.sin(t * Math.PI) * 16}%, ${ageFade})`;
+        ctx.fillText(glyphs[i], x, y);
       }
       ctx.restore();
 
@@ -701,7 +748,7 @@
         s.vy += 0.075;
         s.life -= dt * 1.25;
         if (s.life <= 0) { sparks.splice(i, 1); continue; }
-        ctx.fillStyle = `hsla(${s.hue}, 98%, 78%, ${s.life})`;
+        ctx.fillStyle = `hsla(${s.hue}, 98%, 80%, ${s.life})`;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.size * s.life, 0, Math.PI * 2);
         ctx.fill();
