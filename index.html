@@ -474,4 +474,212 @@
         const len = (118 - i * 16) * (0.78 + spread * 0.3);
         const sweep = (0.35 + i * 0.22) * side;
         const tipX = side * len;
-        const tipY = -len * 0.32 + i * 
+        const tipY = -len * 0.32 + i * 24;
+
+        ctx.strokeStyle = `hsla(${i % 2 === 0 ? dancer.hue : dancer.secondaryHue}, 95%, 72%, ${0.65 - i * 0.08})`;
+        ctx.lineWidth = Math.max(1.5, 4.5 - i * 0.6);
+        ctx.lineCap = "round";
+
+        ctx.beginPath();
+        ctx.moveTo(0, i * 4);
+        ctx.quadraticCurveTo(side * len * 0.55, -len * 0.48 + i * 14, tipX, tipY);
+        ctx.stroke();
+
+        // soft feather membrane
+        if (i < feathers - 1) {
+          ctx.fillStyle = `hsla(${dancer.hue}, 85%, 65%, 0.045)`;
+          ctx.beginPath();
+          ctx.moveTo(0, i * 4);
+          ctx.quadraticCurveTo(side * len * 0.55, -len * 0.48 + i * 14, tipX, tipY);
+          ctx.quadraticCurveTo(side * len * 0.38, tipY + 18, 0, (i + 1) * 8);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // Return outer wing tip approximation for ribbon anchor
+      return {
+        x: shoulderX + side * Math.cos(angle) * (108 * (0.8 + spread * 0.25)),
+        y: shoulderY + Math.sin(angle) * 45 - 32
+      };
+    }
+
+    function drawAngelSilhouette(time) {
+      const sway = Math.sin(time * 0.0024) * 10 + dancer.twist * 14;
+      const hipX = dancer.x + sway * 0.35;
+      const hipY = dancer.y + 18;
+      const lean = Math.max(-0.45, Math.min(0.45, dancer.vx * 0.02 + dancer.lean * 0.22));
+      const shoulderX = hipX + Math.sin(lean) * 58 + dancer.arch * 12;
+      const shoulderY = hipY - Math.cos(lean) * 58;
+      const headX = shoulderX + Math.sin(lean * 1.2) * 20;
+      const headY = shoulderY - 24;
+
+      // Pose offsets based on active dance move
+      let armLift = Math.sin(time * 0.003) * 12;
+      let legExtend = 0;
+      if (dancer.move === "arabesque") {
+        armLift = -28;
+        legExtend = 34;
+      } else if (dancer.move === "hover") {
+        armLift = -16;
+        legExtend = 10;
+      } else if (dancer.move === "dip") {
+        armLift = 20;
+      } else if (dancer.move === "vogue") {
+        armLift = -36;
+      }
+
+      // Draw wings behind body
+      const lTip = drawWing(-1, shoulderX, shoulderY, time);
+      const rTip = drawWing(1, shoulderX, shoulderY, time);
+
+      // Clean tapered ribbons (no mossy accumulation)
+      const anchors = [
+        { x: headX, y: headY - 22 },
+        { x: hipX, y: hipY + 12 },
+        lTip,
+        rTip
+      ];
+      anchors.forEach((pt, idx) => {
+        const ribbon = dancer.ribbons[idx];
+        ribbon.push({ x: pt.x, y: pt.y });
+        if (ribbon.length > 26) ribbon.shift();
+        if (ribbon.length < 2) return;
+
+        const hue = idx % 2 === 0 ? dancer.hue : dancer.secondaryHue;
+        for (let i = 1; i < ribbon.length; i++) {
+          const t = i / ribbon.length;
+          ctx.strokeStyle = `hsla(${hue}, 95%, 70%, ${t * 0.34})`;
+          ctx.lineWidth = t * (idx === 1 ? 6 : 4);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(ribbon[i - 1].x, ribbon[i - 1].y);
+          ctx.lineTo(ribbon[i].x, ribbon[i].y);
+          ctx.stroke();
+        }
+      });
+
+      // Sculpted silhouette body (dark velvet core + neon rim)
+      ctx.save();
+      ctx.shadowColor = `hsla(${dancer.hue}, 100%, 64%, 0.85)`;
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = "#0e0814";
+      ctx.strokeStyle = `hsla(${dancer.hue}, 96%, 76%, 0.95)`;
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+
+      // Torso hourglass contour
+      ctx.beginPath();
+      ctx.moveTo(shoulderX - 16, shoulderY);
+      ctx.bezierCurveTo(
+        shoulderX - 12, shoulderY + 24,
+        hipX - 9, hipY - 22,
+        hipX - 19, hipY + 8
+      );
+      ctx.quadraticCurveTo(hipX, hipY + 22, hipX + 19, hipY + 8);
+      ctx.bezierCurveTo(
+        hipX + 9, hipY - 22,
+        shoulderX + 12, shoulderY + 24,
+        shoulderX + 16, shoulderY
+      );
+      ctx.quadraticCurveTo(shoulderX, shoulderY - 6, shoulderX - 16, shoulderY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Head silhouette
+      ctx.beginPath();
+      ctx.ellipse(headX, headY, 9.5, 11.5, lean * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Floating halo
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = `hsla(${dancer.secondaryHue}, 98%, 80%, 0.9)`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(headX, headY - 20, 17, 4.8, lean * 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Graceful curved arms
+      ctx.strokeStyle = `hsla(${dancer.hue}, 96%, 76%, 0.92)`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX - 15, shoulderY + 2);
+      ctx.quadraticCurveTo(shoulderX - 42, shoulderY + 18 + armLift * 0.5, shoulderX - 58, shoulderY - 12 + armLift);
+      ctx.moveTo(shoulderX + 15, shoulderY + 2);
+      ctx.quadraticCurveTo(shoulderX + 42, shoulderY + 14 - armLift * 0.4, shoulderX + 60, shoulderY - 20 - armLift * 0.6);
+      ctx.stroke();
+
+      // Elongated curved legs
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(hipX - 9, hipY + 12);
+      ctx.quadraticCurveTo(hipX - 22, hipY + 58, hipX - 14 - legExtend * 0.4, hipY + 104);
+      ctx.moveTo(hipX + 9, hipY + 12);
+      ctx.quadraticCurveTo(hipX + 24 + legExtend * 0.5, hipY + 54 - legExtend * 0.4, hipX + 18 + legExtend, hipY + 96 - legExtend * 0.7);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function draw(time = 0) {
+      const rect = canvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      // Stronger clear prevents trail buildup into a solid blob
+      ctx.fillStyle = "rgba(7, 8, 13, 0.36)";
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.52;
+      if (dancer.suspend > 0) {
+        dancer.suspend = Math.max(0, dancer.suspend - 0.02);
+      } else {
+        dancer.vx += (cx - dancer.x) * 0.008;
+        dancer.vy += (cy - dancer.y) * 0.008;
+      }
+      dancer.vx *= 0.9;
+      dancer.vy *= 0.9;
+      dancer.x += dancer.vx;
+      dancer.y += dancer.vy;
+      dancer.lean *= 0.92;
+      dancer.arch *= 0.94;
+      dancer.twist *= 0.9;
+      dancer.energy = Math.max(0.18, dancer.energy * 0.99);
+      dancer.wingFlap = Math.max(0, dancer.wingFlap * 0.96);
+      dancer.wingSpread += (0.65 - dancer.wingSpread) * 0.03;
+      dancer.hue += (dancer.targetHue - dancer.hue) * 0.05;
+      dancer.secondaryHue += (dancer.targetSecondaryHue - dancer.secondaryHue) * 0.05;
+
+      if (dancer.moveTimer > 0) {
+        dancer.moveTimer -= 0.016;
+        if (dancer.moveTimer <= 0) setMove("glide", 0);
+      }
+
+      // Ghost text
+      for (let i = ghostTexts.length - 1; i >= 0; i--) {
+        const g = ghostTexts[i];
+        g.y += g.vy;
+        g.alpha -= 0.008;
+        if (g.alpha <= 0) {
+          ghostTexts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.font = `600 ${g.size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillStyle = `hsla(${g.hue}, 95%, 78%, ${g.alpha * 0.55})`;
+        ctx.fillText(g.text, g.x, g.y);
+        ctx.restore();
+      }
+
+      drawAngelSilhouette(time);
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
