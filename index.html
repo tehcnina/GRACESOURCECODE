@@ -1,4 +1,5 @@
-V2 - dancer  <!DOCTYPE html>
+V2 - dancer 
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -89,6 +90,7 @@ V2 - dancer  <!DOCTYPE html>
     <div>
       <strong>#GraceSourceCode</strong>
       <span class="badge" id="audioStatus">Audio: Standby</span>
+      <span class="badge" id="moveBadge">Pose: Glide</span>
     </div>
     <div class="controls">
       <button id="soundToggle" type="button">Sound: ON</button>
@@ -102,7 +104,7 @@ V2 - dancer  <!DOCTYPE html>
 
   <footer>
     <div class="console-wrap">
-      <textarea id="editor" placeholder="Type with punctuation (., ,, —, ..., ->) to choreograph..."></textarea>
+      <textarea id="editor" placeholder="Type with punctuation (., ,, —, ..., ->) and emojis ✨ to choreograph the angel..."></textarea>
       <div class="playback-row">
         <button id="playBtn" type="button">Play Back</button>
         <button id="recBtn" type="button">REC</button>
@@ -118,11 +120,14 @@ V2 - dancer  <!DOCTYPE html>
   </footer>
 
   <script>
-    const SAMPLE = "if attention collapses the wave -> then 3N3RG¥ flows down the road you chose. ... #GraceSourceCode";
+    const SAMPLE = "if attention collapses the wave -> then 3N3RG¥ flows down the road you chose... ✨ #GraceSourceCode";
+    const EMOJI_RE = /\p{Extended_Pictographic}/u;
+
     const canvas = document.getElementById("stage");
     const ctx = canvas.getContext("2d");
     const editor = document.getElementById("editor");
     const audioStatus = document.getElementById("audioStatus");
+    const moveBadge = document.getElementById("moveBadge");
     const soundToggle = document.getElementById("soundToggle");
     const testSoundBtn = document.getElementById("testSoundBtn");
     const sampleBtn = document.getElementById("sampleBtn");
@@ -135,14 +140,19 @@ V2 - dancer  <!DOCTYPE html>
     let soundEnabled = true;
     let audioCtx = null;
     let masterGain = null;
+    let limiter = null;
     let destNode = null;
+    let lastToneTime = 0;
 
     const dancer = {
       x: 0, y: 0, vx: 0, vy: 0,
       lean: 0, arch: 0, twist: 0, scale: 1,
-      hue: 325, secondaryHue: 195,
-      energy: 0.2, suspend: 0, phase: 0,
-      ribbons: [[], [], [], []] // crown, hip, leftHand, rightHand
+      hue: 330, targetHue: 330,
+      secondaryHue: 300, targetSecondaryHue: 290,
+      energy: 0.25, suspend: 0,
+      wingFlap: 0, wingSpread: 0.65,
+      move: "glide", moveTimer: 0,
+      ribbons: [[], [], [], []] // halo, waist, lWingTip, rWingTip
     };
     const ghostTexts = [];
 
@@ -175,14 +185,23 @@ V2 - dancer  <!DOCTYPE html>
         if (!AC) return;
         audioCtx = new AC();
         masterGain = audioCtx.createGain();
-        masterGain.gain.value = 0.55;
-        masterGain.connect(audioCtx.destination);
+        masterGain.gain.value = 0.45;
+
+        limiter = audioCtx.createDynamicsCompressor();
+        limiter.threshold.value = -10;
+        limiter.knee.value = 18;
+        limiter.ratio.value = 8;
+        limiter.attack.value = 0.005;
+        limiter.release.value = 0.12;
+
+        masterGain.connect(limiter);
+        limiter.connect(audioCtx.destination);
         if (audioCtx.createMediaStreamDestination) {
           destNode = audioCtx.createMediaStreamDestination();
-          masterGain.connect(destNode);
+          limiter.connect(destNode);
         }
       }
-      if (audioCtx.state === "suspended") {
+      if (audioCtx.state !== "running") {
         audioCtx.resume().catch(() => {});
       }
       updateAudioBadge();
@@ -199,8 +218,12 @@ V2 - dancer  <!DOCTYPE html>
       audioStatus.className = running ? "badge ok" : "badge";
     }
 
-    function playTone(freq, duration = 0.14, type = "sine", vol = 0.22) {
+    function playTone(freq, duration = 0.14, type = "sine", vol = 0.2) {
       if (!soundEnabled) return;
+      const nowMs = performance.now();
+      if (nowMs - lastToneTime < 35) return; // voice throttle prevents dropout at 2x speed
+      lastToneTime = nowMs;
+
       unlockAudio();
       if (!audioCtx || audioCtx.state !== "running") return;
       const now = audioCtx.currentTime;
@@ -209,10 +232,14 @@ V2 - dancer  <!DOCTYPE html>
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
       gain.connect(masterGain);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
       osc.start(now);
       osc.stop(now + duration + 0.02);
     }
@@ -220,35 +247,49 @@ V2 - dancer  <!DOCTYPE html>
     function playTestChord() {
       unlockAudio();
       [523.25, 659.25, 783.99].forEach((f, i) => {
-        setTimeout(() => playTone(f, 0.25, "triangle", 0.32), i * 90);
+        setTimeout(() => {
+          lastToneTime = 0;
+          playTone(f, 0.28, "triangle", 0.28);
+        }, i * 95);
       });
     }
 
-    function applyWordModulators(text) {
+    function setMove(name, duration = 1.4) {
+      dancer.move = name;
+      dancer.moveTimer = duration;
+      moveBadge.textContent = "Pose: " + name.charAt(0).toUpperCase() + name.slice(1);
+    }
+
+    function applyToneColor(text) {
       const lower = text.toLowerCase();
-      if (lower.includes("collapse")) {
-        dancer.hue = 345; dancer.secondaryHue = 24; dancer.arch = -0.55;
-      } else if (lower.includes("wave") || lower.includes("flow")) {
-        dancer.hue = 195; dancer.secondaryHue = 315; dancer.arch = 0.45;
-      } else if (lower.includes("energy") || lower.includes("3n3rg")) {
-        dancer.hue = 315; dancer.secondaryHue = 52; dancer.energy = Math.min(1, dancer.energy + 0.35);
-      } else if (lower.includes("grace") || lower.includes("neon")) {
-        dancer.hue = 285; dancer.secondaryHue = 175;
+      // Default neon pink
+      let h1 = 330;
+      let h2 = 295;
+
+      if (/(collapse|dark|fall|break|shadow|pain|stop)/.test(lower)) {
+        h1 = 348; h2 = 18; // crimson / ember
+      } else if (/(wave|flow|calm|breathe|ocean|breeze|soft|grace)/.test(lower)) {
+        h1 = 288; h2 = 192; // magenta-lavender / soft cyan
+      } else if (/(energy|3n3rg|fire|spark|glow|light|love|yes|angel)/.test(lower)) {
+        h1 = 322; h2 = 42; // hot pink / rose-gold
+      } else if (/(sad|miss|alone|quiet|night|blue)/.test(lower)) {
+        h1 = 258; h2 = 210; // violet / midnight blue
       }
+      dancer.targetHue = h1;
+      dancer.targetSecondaryHue = h2;
     }
 
     function spawnGhostText(ch) {
-      const rect = canvas.getBoundingClientRect();
       ghostTexts.push({
         text: ch,
-        x: dancer.x + (Math.random() - 0.5) * 140,
-        y: dancer.y - 60 + (Math.random() - 0.5) * 60,
-        vy: -0.45 - Math.random() * 0.5,
+        x: dancer.x + (Math.random() - 0.5) * 160,
+        y: dancer.y - 75 + (Math.random() - 0.5) * 50,
+        vy: -0.45 - Math.random() * 0.45,
         alpha: 0.72,
-        size: 16 + Math.random() * 14,
+        size: 15 + Math.random() * 14,
         hue: dancer.hue
       });
-      if (ghostTexts.length > 26) ghostTexts.shift();
+      if (ghostTexts.length > 22) ghostTexts.shift();
     }
 
     function triggerChoreography(text, record = true) {
@@ -263,38 +304,50 @@ V2 - dancer  <!DOCTYPE html>
       dancer.energy = Math.min(1, dancer.energy + 0.14 * cadenceBoost);
 
       const tail = text.slice(-4);
-      const ch = text.slice(-1);
-      applyWordModulators(text);
+      const ch = Array.from(text).pop() || "";
+      applyToneColor(text);
+
+      // Emoji triggers wing flap!
+      if (EMOJI_RE.test(ch)) {
+        dancer.wingFlap = 1.0;
+        dancer.wingSpread = 1.15;
+        dancer.vy -= 6;
+        spawnGhostText(ch);
+        playTone(740, 0.24, "sine", 0.2);
+      }
 
       if (tail.includes("->")) {
-        dancer.vx += 12;
+        setMove("arabesque", 1.8);
+        dancer.vx += 10;
         dancer.lean += 0.35;
-        dancer.hue = 335;
-        playTone(660, 0.18, "sawtooth", 0.18);
+        playTone(660, 0.18, "sawtooth", 0.15);
       } else if (tail.includes("...")) {
-        dancer.suspend = 1.25;
-        dancer.arch = 0.65;
-        dancer.hue = 275;
-        playTone(392, 0.42, "sine", 0.2);
+        setMove("hover", 2.0);
+        dancer.suspend = 1.4;
+        dancer.arch = 0.6;
+        dancer.wingSpread = 1.0;
+        playTone(392, 0.38, "sine", 0.18);
       } else if (ch === "." || ch === "!" || ch === "?") {
-        dancer.vy += 10;
-        dancer.scale = 0.9;
+        setMove("dip", 1.2);
+        dancer.vy += 8;
         dancer.arch = -0.35;
-        playTone(220, 0.22, "triangle", 0.26);
+        dancer.wingSpread = 0.4;
+        playTone(220, 0.22, "triangle", 0.22);
       } else if (ch === ",") {
-        dancer.twist += 0.65;
-        dancer.vx += 4.5;
-        playTone(440, 0.12, "sine", 0.2);
+        setMove("pirouette", 1.3);
+        dancer.twist += 0.7;
+        dancer.vx += 4;
+        playTone(440, 0.12, "sine", 0.18);
       } else if (ch === "—" || ch === "-") {
-        dancer.vx *= -1.35;
-        dancer.lean *= -1.2;
-        dancer.hue = 38;
-        playTone(587.33, 0.14, "square", 0.12);
+        setMove("vogue", 1.2);
+        dancer.vx *= -1.25;
+        dancer.lean *= -1.1;
+        playTone(587.33, 0.14, "square", 0.1);
       } else if (ch && !/\s/.test(ch)) {
-        dancer.vy -= 2.4 * cadenceBoost;
-        dancer.twist += Math.sin(text.length * 0.7) * 0.18;
-        playTone(330 + (ch.charCodeAt(0) % 12) * 24, 0.07, "sine", 0.09);
-        if (text.length % 3 === 0) spawnGhostText(ch);
+        dancer.vy -= 1.8 * cadenceBoost;
+        dancer.twist += Math.sin(text.length * 0.7) * 0.14;
+        playTone(330 + (ch.codePointAt(0) % 12) * 24, 0.07, "sine", 0.08);
+        if (text.length % 4 === 0 && !EMOJI_RE.test(ch)) spawnGhostText(ch);
       }
     }
 
@@ -308,8 +361,9 @@ V2 - dancer  <!DOCTYPE html>
     function startPlayback() {
       if (!events.length) {
         if (!editor.value.trim()) return;
-        events = editor.value.split("").map((_, i) => ({
-          text: editor.value.slice(0, i + 1),
+        const chars = Array.from(editor.value);
+        events = chars.map((_, i) => ({
+          text: chars.slice(0, i + 1).join(""),
           delta: 95
         }));
       }
@@ -330,7 +384,7 @@ V2 - dancer  <!DOCTYPE html>
         triggerChoreography(ev.text, false);
         idx += 1;
         progressBar.value = idx / events.length;
-        playTimer = setTimeout(step, Math.max(25, ev.delta / speed));
+        playTimer = setTimeout(step, Math.max(35, ev.delta / speed));
       };
       step();
     }
@@ -363,7 +417,7 @@ V2 - dancer  <!DOCTYPE html>
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "grace-source-code-v2.webm";
+        a.download = "grace-source-code-angel.webm";
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
       };
@@ -384,12 +438,16 @@ V2 - dancer  <!DOCTYPE html>
       events = [];
       ghostTexts.length = 0;
       dancer.ribbons.forEach((r) => (r.length = 0));
+      dancer.targetHue = 330;
+      dancer.targetSecondaryHue = 295;
+      setMove("glide", 0);
     });
     sampleBtn.addEventListener("click", () => {
       unlockAudio();
       stopPlayback();
-      events = SAMPLE.split("").map((_, i) => ({
-        text: SAMPLE.slice(0, i + 1),
+      const chars = Array.from(SAMPLE);
+      events = chars.map((_, i) => ({
+        text: chars.slice(0, i + 1).join(""),
         delta: 85
       }));
       startPlayback();
@@ -402,188 +460,19 @@ V2 - dancer  <!DOCTYPE html>
       triggerChoreography(editor.value, true);
     });
 
-    function drawSilhouette(cx, cy, time) {
-      const sway = Math.sin(time * 0.0024) * 14 + dancer.twist * 18;
-      const archPx = dancer.arch * 38;
-      const leanRad = Math.max(-0.55, Math.min(0.55, dancer.vx * 0.025 + dancer.lean * 0.25));
+    function drawWing(side, shoulderX, shoulderY, time) {
+      const flapAngle = Math.sin(time * 0.018) * dancer.wingFlap * 0.48;
+      const breath = Math.sin(time * 0.0022) * 0.05;
+      const spread = dancer.wingSpread + breath;
+      const angle = side * (0.28 + spread * 0.42 + flapAngle);
 
-      const hip = { x: dancer.x + sway * 0.45, y: dancer.y + 18 };
-      const shoulder = {
-        x: hip.x + Math.sin(leanRad) * 78 + archPx * 0.35,
-        y: hip.y - Math.cos(leanRad) * 78
-      };
-      const head = {
-        x: shoulder.x + Math.sin(leanRad * 1.2) * 26 + archPx * 0.25,
-        y: shoulder.y - 26
-      };
-
-      const armSwing = Math.sin(time * 0.0038 + dancer.twist) * 0.65;
-      const lElbow = {
-        x: shoulder.x - 36 + Math.cos(armSwing) * 18,
-        y: shoulder.y + 24 - Math.abs(Math.sin(armSwing)) * 22
-      };
-      const lHand = {
-        x: lElbow.x - 34 + Math.sin(time * 0.004) * 26,
-        y: lElbow.y - 34 - dancer.energy * 18
-      };
-
-      const rElbow = {
-        x: shoulder.x + 36 - Math.cos(armSwing) * 18,
-        y: shoulder.y + 20 - dancer.arch * 16
-      };
-      const rHand = {
-        x: rElbow.x + 42 + Math.cos(time * 0.0035) * 24,
-        y: rElbow.y - 42 - dancer.energy * 22
-      };
-
-      const legSpread = 22 + Math.sin(time * 0.0028) * 16;
-      const lKnee = { x: hip.x - legSpread, y: hip.y + 56 };
-      const lFoot = { x: lKnee.x - 18 - Math.max(0, dancer.vx) * 1.6, y: lKnee.y + 62 };
-
-      const rKnee = { x: hip.x + legSpread * 0.7, y: hip.y + 52 };
-      const rFoot = { x: rKnee.x + 34 + Math.sin(time * 0.003) * 18, y: rKnee.y + 44 - dancer.arch * 12 };
-
-      // Subtle cabaret pole / stage axis
       ctx.save();
-      const grad = ctx.createLinearGradient(0, cy - 260, 0, cy + 260);
-      grad.addColorStop(0, "rgba(255,255,255,0)");
-      grad.addColorStop(0.5, `hsla(${dancer.secondaryHue}, 85%, 70%, 0.14)`);
-      grad.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx + 88, cy - 260);
-      ctx.lineTo(cx + 88, cy + 260);
-      ctx.stroke();
-      ctx.restore();
+      ctx.translate(shoulderX + side * 6, shoulderY + 6);
+      ctx.rotate(angle);
 
-      // Update & draw 4 multi-ribbons
-      const anchors = [head, hip, lHand, rHand];
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      anchors.forEach((pt, idx) => {
-        const ribbon = dancer.ribbons[idx];
-        ribbon.push({
-          x: pt.x + Math.sin(time * 0.005 + idx * 1.7) * 6,
-          y: pt.y + Math.cos(time * 0.004 + idx) * 6
-        });
-        if (ribbon.length > 36) ribbon.shift();
-        if (ribbon.length < 2) return;
-
-        const hue = idx % 2 === 0 ? dancer.hue : dancer.secondaryHue;
-        for (let i = 1; i < ribbon.length; i++) {
-          const t = i / ribbon.length;
-          ctx.strokeStyle = `hsla(${hue}, 95%, 68%, ${t * 0.42})`;
-          ctx.lineWidth = t * (idx === 1 ? 11 : 7);
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(ribbon[i - 1].x, ribbon[i - 1].y);
-          ctx.lineTo(ribbon[i].x, ribbon[i].y);
-          ctx.stroke();
-        }
-      });
-      ctx.restore();
-
-      // Silhouette rig pass (glow + crisp inner neon)
-      ctx.save();
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      const passes = [
-        { width: 22, alpha: 0.18, color: `hsla(${dancer.hue}, 95%, 62%, 1)` },
-        { width: 9, alpha: 0.92, color: `hsla(${dancer.hue}, 92%, 72%, 1)` },
-        { width: 2.5, alpha: 0.95, color: "#fff7fc" }
-      ];
-
-      passes.forEach((pass) => {
-        ctx.globalAlpha = pass.alpha;
-        ctx.strokeStyle = pass.color;
-        ctx.lineWidth = pass.width;
-
-        // Curved spine
-        ctx.beginPath();
-        ctx.moveTo(hip.x, hip.y);
-        ctx.quadraticCurveTo(
-          (hip.x + shoulder.x) * 0.5 + archPx,
-          (hip.y + shoulder.y) * 0.5,
-          shoulder.x,
-          shoulder.y
-        );
-        ctx.stroke();
-
-        // Arms
-        ctx.beginPath();
-        ctx.moveTo(shoulder.x, shoulder.y);
-        ctx.lineTo(lElbow.x, lElbow.y);
-        ctx.lineTo(lHand.x, lHand.y);
-        ctx.moveTo(shoulder.x, shoulder.y);
-        ctx.lineTo(rElbow.x, rElbow.y);
-        ctx.lineTo(rHand.x, rHand.y);
-        ctx.stroke();
-
-        // Legs
-        ctx.beginPath();
-        ctx.moveTo(hip.x, hip.y);
-        ctx.lineTo(lKnee.x, lKnee.y);
-        ctx.lineTo(lFoot.x, lFoot.y);
-        ctx.moveTo(hip.x, hip.y);
-        ctx.lineTo(rKnee.x, rKnee.y);
-        ctx.lineTo(rFoot.x, rFoot.y);
-        ctx.stroke();
-
-        // Head halo
-        ctx.beginPath();
-        ctx.arc(head.x, head.y, 13, 0, Math.PI * 2);
-        ctx.stroke();
-      });
-      ctx.restore();
-    }
-
-    function draw(time = 0) {
-      const rect = canvas.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
-
-      ctx.fillStyle = "rgba(7, 8, 13, 0.24)";
-      ctx.fillRect(0, 0, w, h);
-
-      const cx = w * 0.5;
-      const cy = h * 0.54;
-      if (dancer.suspend > 0) {
-        dancer.suspend = Math.max(0, dancer.suspend - 0.02);
-      } else {
-        dancer.vx += (cx - dancer.x) * 0.007;
-        dancer.vy += (cy - dancer.y) * 0.007;
-      }
-      dancer.vx *= 0.91;
-      dancer.vy *= 0.91;
-      dancer.x += dancer.vx;
-      dancer.y += dancer.vy;
-      dancer.lean *= 0.93;
-      dancer.arch *= 0.95;
-      dancer.twist *= 0.92;
-      dancer.scale += (1 - dancer.scale) * 0.08;
-      dancer.energy = Math.max(0.15, dancer.energy * 0.992);
-
-      // Ghost text
-      for (let i = ghostTexts.length - 1; i >= 0; i--) {
-        const g = ghostTexts[i];
-        g.y += g.vy;
-        g.alpha -= 0.006;
-        if (g.alpha <= 0) {
-          ghostTexts.splice(i, 1);
-          continue;
-        }
-        ctx.save();
-        ctx.font = `600 ${g.size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        ctx.fillStyle = `hsla(${g.hue}, 90%, 75%, ${g.alpha * 0.45})`;
-        ctx.fillText(g.text, g.x, g.y);
-        ctx.restore();
-      }
-
-      drawSilhouette(cx, cy, time);
-      requestAnimationFrame(draw);
-    }
-    requestAnimationFrame(draw);
-  </script>
-</body>
-</html>
+      const feathers = 5;
+      for (let i = 0; i < feathers; i++) {
+        const len = (118 - i * 16) * (0.78 + spread * 0.3);
+        const sweep = (0.35 + i * 0.22) * side;
+        const tipX = side * len;
+        const tipY = -len * 0.32 + i * 
