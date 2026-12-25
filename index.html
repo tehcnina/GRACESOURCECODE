@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>#GraceSourceCode // Kinetic Calligram</title>
+  <title>#GraceSourceCode // Kinetic Calligram v2.3</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23f472b6'/></svg>" />
   <style>
     :root {
@@ -119,7 +119,7 @@
 
   <footer>
     <div class="console-wrap">
-      <textarea id="editor" placeholder="Type: wave, twerk, spin, hell, haha, !, ->, ..., emojis ✨"></textarea>
+      <textarea id="editor" placeholder="Type full sentences—cadence, spaces, wave, twerk, spin, hell, haha, !, ->, ✨"></textarea>
       <div class="playback-row">
         <button id="playBtn" type="button">Play Back</button>
         <button id="recBtn" type="button">REC</button>
@@ -138,6 +138,7 @@
     const SAMPLE = "Watch the wave flow -> spin, haha! twerk... then fall to hell... ✨ #GraceSourceCode";
     const EMOJI_RE = /\p{Extended_Pictographic}/u;
     const LAUGH_RE = /(?:ha){2,}|(?:he){2,}|\blol\b|\blmao\b|\brofl\b|😂|🤣/i;
+    const SPINE_WINDOW = 26;
 
     const canvas = document.getElementById("stage");
     const ctx = canvas.getContext("2d");
@@ -164,20 +165,24 @@
       hue: 330, targetHue: 330,
       secHue: 295, targetSecHue: 295,
       mode: "veil", modeTimer: 0,
-      energy: 0.25,
+      energy: 0.28,
+      cadencePulse: 0,
       spin: 0, spinVel: 0,
       lash: 0,
       kneel: 0,
       flutter: 0,
-      wingBurst: 0,
-      orbitAngle: 0
+      wingBurst: 0
     };
 
     const sparks = [];
+    const whispers = [];
     let events = [];
     let isPlaying = false;
     let playTimer = null;
+    let lastFrameTime = performance.now();
     let lastInputTime = performance.now();
+    let lastText = "";
+    let lastWhisperedWordCount = 0;
     let lastLaughLen = -1;
 
     let mediaRecorder = null;
@@ -271,24 +276,38 @@
       });
     }
 
-    function setMode(name, duration = 2.0) {
+    function setMode(name, duration = 2.6) {
       state.mode = name;
-      state.modeTimer = duration;
+      state.modeTimer = Math.max(state.modeTimer, duration);
       moveBadge.textContent = "Form: " + name.charAt(0).toUpperCase() + name.slice(1);
     }
 
-    function applyToneColor(text) {
-      const lower = text.toLowerCase();
+    function applyRecencyColor(text) {
+      const recent = text.slice(-60).toLowerCase();
       let h1 = 330, h2 = 295; // Neon pink default
-      if (/\bhell\b/.test(lower)) { h1 = 4; h2 = 24; }
-      else if (/(collapse|dark|shadow|blood|storm)/.test(lower)) { h1 = 348; h2 = 16; }
-      else if (/(wave|flow|ocean|calm|water|breeze)/.test(lower)) { h1 = 192; h2 = 285; }
-      else if (/(fire|energy|3n3rg|spark|gold|sun|glow)/.test(lower)) { h1 = 34; h2 = 330; }
-      else if (/(green|emerald|life|grow|alive)/.test(lower)) { h1 = 152; h2 = 298; }
-      else if (/(sad|night|blue|alone|quiet|moon)/.test(lower)) { h1 = 235; h2 = 292; }
-      else if (/(love|angel|sweet|rose|pink|grace)/.test(lower)) { h1 = 330; h2 = 42; }
+      if (/\bhell\b/.test(recent)) { h1 = 4; h2 = 24; }
+      else if (/(collapse|dark|shadow|blood|storm)/.test(recent)) { h1 = 348; h2 = 16; }
+      else if (/(wave|flow|ocean|calm|water|breeze)/.test(recent)) { h1 = 192; h2 = 285; }
+      else if (/(fire|energy|3n3rg|spark|gold|sun|glow)/.test(recent)) { h1 = 34; h2 = 330; }
+      else if (/(green|emerald|life|grow|alive)/.test(recent)) { h1 = 152; h2 = 298; }
+      else if (/(sad|night|blue|alone|quiet|moon)/.test(recent)) { h1 = 235; h2 = 292; }
+      else if (/(love|angel|sweet|rose|pink|grace)/.test(recent)) { h1 = 330; h2 = 42; }
       state.targetHue = h1;
       state.targetSecHue = h2;
+    }
+
+    function pushWhisper(word) {
+      const rect = canvas.getBoundingClientRect();
+      whispers.push({
+        text: word,
+        x: rect.width * (0.18 + Math.random() * 0.64),
+        y: rect.height * (0.2 + Math.random() * 0.55),
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: -0.25 - Math.random() * 0.25,
+        alpha: 0.34,
+        hue: state.hue
+      });
+      if (whispers.length > 8) whispers.shift();
     }
 
     function emitFeatherSparks(count, hue) {
@@ -300,10 +319,10 @@
         sparks.push({
           x: cx + side * (18 + Math.random() * 24),
           y: cy - 20 + (Math.random() - 0.5) * 40,
-          vx: side * (1.8 + Math.random() * 4.5),
-          vy: -1.5 - Math.random() * 3.5,
+          vx: side * (1.6 + Math.random() * 4.2),
+          vy: -1.4 - Math.random() * 3.2,
           life: 1,
-          size: 2 + Math.random() * 3.5,
+          size: 2 + Math.random() * 3.2,
           hue
         });
       }
@@ -312,78 +331,98 @@
 
     function triggerChoreography(text, record = true) {
       const now = performance.now();
-      const delta = Math.min(1600, Math.max(80, now - lastInputTime));
+      const delta = Math.min(1600, Math.max(70, now - lastInputTime));
       lastInputTime = now;
       if (record && !isPlaying) events.push({ text, delta });
 
-      const cadence = Math.min(1.7, 420 / delta);
-      state.energy = Math.min(1.3, state.energy + 0.16 * cadence);
+      const isDeletion = text.length < lastText.length;
+      lastText = text;
+
+      const cadence = Math.min(1.8, 460 / delta);
+      state.energy = Math.min(1.35, state.energy + (isDeletion ? 0.05 : 0.16 * cadence));
+      state.cadencePulse = Math.min(1.4, state.cadencePulse + 0.55 * cadence);
 
       const lower = text.toLowerCase();
-      const tail = text.slice(-10).toLowerCase();
+      const tail = text.slice(-14).toLowerCase();
       const ch = Array.from(text).pop() || "";
-      applyToneColor(text);
+      applyRecencyColor(text);
 
+      // Word-boundary choreography for full sentences
+      const tokens = text.trim().split(/\s+/).filter(Boolean);
+      const completedWords = /\s$/.test(text) ? tokens.length : Math.max(0, tokens.length - 1);
+      if (completedWords > lastWhisperedWordCount && tokens.length >= 2) {
+        const finished = tokens[completedWords - 1];
+        if (finished && finished.length > 1) pushWhisper(finished);
+        // Gentle human-typing pulse so prose still dances without punctuation
+        state.wingBurst = Math.max(state.wingBurst, 0.42);
+        state.spinVel += (completedWords % 2 === 0 ? 0.045 : -0.045);
+        if (state.mode === "veil" || state.modeTimer < 0.4) setMode("cadence", 1.8);
+      }
+      lastWhisperedWordCount = completedWords;
+
+      // Wing flap / burst triggers: emojis, !, laughter
       if (EMOJI_RE.test(ch)) {
-        state.wingBurst = 1.2;
-        state.flutter = Math.max(state.flutter, 1.4);
+        state.wingBurst = 1.25;
+        state.flutter = Math.max(state.flutter, 1.5);
         emitFeatherSparks(14, state.hue);
         playTone(740, 0.22, "sine", 0.2);
       }
       if (ch === "!") {
-        state.wingBurst = 1.4;
-        state.lash = 1.0;
+        state.wingBurst = 1.45;
+        state.lash = 1.05;
         emitFeatherSparks(18, state.secHue);
         playTone(622.25, 0.18, "triangle", 0.24);
       }
-      if (LAUGH_RE.test(lower.slice(-16)) && text.length !== lastLaughLen) {
+      if (LAUGH_RE.test(lower.slice(-18)) && text.length !== lastLaughLen) {
         lastLaughLen = text.length;
         state.flutter = 2.6;
-        state.wingBurst = 1.0;
+        state.wingBurst = Math.max(state.wingBurst, 1.05);
         emitFeatherSparks(12, state.hue);
         playTone(587.33, 0.12, "sine", 0.18);
       }
 
+      // Keyword dance moves
       if (/\bhell\b/.test(tail)) {
-        setMode("kneel", 3.2);
+        setMode("kneel", 3.6);
         state.kneel = 1.0;
         playTone(110, 0.55, "sawtooth", 0.24);
       } else if (/(twerk|bounce|shake)/.test(tail)) {
-        setMode("twerk", 2.4);
+        setMode("twerk", 2.8);
         state.kneel = 0;
         playTone(146.83, 0.18, "triangle", 0.26);
       } else if (/(wave|flow|ripple)/.test(tail)) {
-        setMode("wave", 2.5);
+        setMode("wave", 2.9);
         state.kneel = 0;
         playTone(392, 0.26, "sine", 0.2);
       } else if (/(spin|turn|twirl|pirouette)/.test(tail)) {
-        setMode("spin", 2.3);
+        setMode("spin", 2.7);
         state.spinVel = 0.22;
         state.kneel = 0;
         playTone(523.25, 0.22, "triangle", 0.2);
       }
 
+      // Punctuation choreography
       if (text.slice(-3).includes("->")) {
-        setMode("lash", 2.0);
+        setMode("lash", 2.4);
         state.lash = 1.2;
         state.kneel = 0;
         playTone(660, 0.18, "sawtooth", 0.15);
       } else if (text.slice(-3) === "...") {
-        setMode("hover", 2.2);
-        state.wingBurst = Math.max(state.wingBurst, 0.8);
+        setMode("hover", 2.6);
+        state.wingBurst = Math.max(state.wingBurst, 0.85);
         playTone(392, 0.38, "sine", 0.18);
       } else if (ch === ",") {
-        setMode("spin", 1.5);
+        setMode("spin", 2.0);
         state.spinVel = 0.18;
         playTone(440, 0.12, "sine", 0.18);
       } else if (ch === "." || ch === "?") {
-        if (state.mode !== "kneel") setMode("drop", 1.2);
+        if (state.mode !== "kneel") setMode("drop", 1.7);
         playTone(220, 0.22, "triangle", 0.22);
       } else if (ch === "—" || ch === "-") {
-        setMode("lash", 1.2);
+        setMode("lash", 1.8);
         state.lash = -0.9;
         playTone(587.33, 0.14, "square", 0.1);
-      } else if (ch && !/\s/.test(ch)) {
+      } else if (ch && !/\s/.test(ch) && !isDeletion) {
         playTone(330 + (ch.codePointAt(0) % 12) * 24, 0.07, "sine", 0.09);
       }
     }
@@ -440,7 +479,7 @@
         const url = URL.createObjectURL(new Blob(recordedChunks, { type: "video/webm" }));
         const a = document.createElement("a");
         a.href = url;
-        a.download = "grace-source-code-calligram.webm";
+        a.download = "grace-source-code-calligram-v2.3.webm";
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
       };
@@ -458,10 +497,13 @@
     clearBtn.addEventListener("click", () => {
       stopPlayback();
       editor.value = "";
+      lastText = "";
+      lastWhisperedWordCount = 0;
       events = [];
       sparks.length = 0;
+      whispers.length = 0;
       state.targetHue = 330; state.targetSecHue = 295;
-      state.kneel = 0; state.lash = 0; state.spin = 0; state.spinVel = 0;
+      state.kneel = 0; state.lash = 0; state.spin = 0; state.spinVel = 0; state.modeTimer = 0;
       setMode("veil", 0);
     });
     sampleBtn.addEventListener("click", () => {
@@ -476,19 +518,20 @@
     editor.addEventListener("input", () => { unlockAudio(); triggerChoreography(editor.value, true); });
 
     function drawWingCalligram(cx, cy, side, time) {
-      const flap = Math.sin(time * 0.022) * state.wingBurst * 0.45 + Math.sin(time * 0.05) * state.flutter * 0.25;
+      const breath = Math.sin(time * 0.003) * (0.14 + state.cadencePulse * 0.14);
+      const flap = Math.sin(time * 0.022) * state.wingBurst * 0.45 + Math.sin(time * 0.05) * state.flutter * 0.25 + breath;
       const droop = state.kneel * 0.55;
-      const spread = 0.55 + state.wingBurst * 0.45 - droop * 0.35;
+      const spread = 0.58 + state.wingBurst * 0.42 - droop * 0.32;
 
       ctx.save();
       ctx.translate(cx + side * 22, cy - 10 + state.kneel * 28);
       for (let i = 0; i < 4; i++) {
-        const len = (120 - i * 18) * spread;
+        const len = (124 - i * 18) * spread;
         const angle = side * (0.25 + i * 0.16 + flap * (0.5 + i * 0.12)) + side * droop;
         ctx.save();
         ctx.rotate(angle);
         const grad = ctx.createLinearGradient(0, 0, side * len, -len * 0.35);
-        grad.addColorStop(0, `hsla(${state.hue}, 98%, 74%, ${0.7 - i * 0.12})`);
+        grad.addColorStop(0, `hsla(${state.hue}, 98%, 74%, ${0.72 - i * 0.12})`);
         grad.addColorStop(1, `hsla(${state.secHue}, 98%, 78%, 0)`);
         ctx.strokeStyle = grad;
         ctx.lineWidth = Math.max(1.2, 3.2 - i * 0.55);
@@ -502,6 +545,9 @@
     }
 
     function draw(time = 0) {
+      const dt = Math.min(0.05, Math.max(0.001, (time - lastFrameTime) / 1000));
+      lastFrameTime = time;
+
       const rect = canvas.getBoundingClientRect();
       const w = rect.width;
       const h = rect.height;
@@ -509,78 +555,97 @@
       ctx.fillStyle = "rgba(6, 6, 11, 0.32)";
       ctx.fillRect(0, 0, w, h);
 
-      // Smooth physics updates
+      // Physics updates
       state.hue += (state.targetHue - state.hue) * 0.06;
       state.secHue += (state.targetSecHue - state.secHue) * 0.06;
-      state.energy = Math.max(0.22, state.energy * 0.985);
-      state.wingBurst = Math.max(0, state.wingBurst * 0.94);
-      state.flutter = Math.max(0, state.flutter - 0.035);
-      state.lash *= 0.91;
+      state.energy = Math.max(0.24, state.energy * 0.988);
+      state.cadencePulse = Math.max(0, state.cadencePulse - dt * 0.85);
+      state.wingBurst = Math.max(0, state.wingBurst * 0.95);
+      state.flutter = Math.max(0, state.flutter - dt * 1.4);
+      state.lash *= 0.92;
       state.spin += state.spinVel;
-      state.spinVel *= 0.95;
-      state.orbitAngle += 0.014 + state.energy * 0.02;
-      state.kneel = state.mode === "kneel" ? Math.min(1, state.kneel + 0.06) : Math.max(0, state.kneel * 0.94);
+      state.spinVel *= 0.955;
+      state.kneel = state.mode === "kneel" ? Math.min(1, state.kneel + dt * 2.4) : Math.max(0, state.kneel - dt * 1.8);
 
       if (state.modeTimer > 0) {
-        state.modeTimer -= 0.016;
-        if (state.modeTimer <= 0) setMode("veil", 0);
+        state.modeTimer -= dt;
+        if (state.modeTimer <= 0) {
+          state.modeTimer = 0;
+          setMode("veil", 0);
+        }
       }
 
       const cx = w * 0.5;
       const baseY = h * 0.48 + state.kneel * Math.min(80, h * 0.16);
 
-      // Ambient radial aura
+      // Ambient aura
       const aura = ctx.createRadialGradient(cx, baseY, 10, cx, baseY, Math.min(w, h) * 0.42);
       aura.addColorStop(0, `hsla(${state.hue}, 100%, 62%, ${0.14 + state.energy * 0.08})`);
       aura.addColorStop(1, "rgba(6, 6, 11, 0)");
       ctx.fillStyle = aura;
       ctx.fillRect(0, 0, w, h);
 
-      // Halo rings above the calligram
+      // Drifting whisper words (older sentence fragments)
+      for (let i = whispers.length - 1; i >= 0; i--) {
+        const wh = whispers[i];
+        wh.x += wh.vx;
+        wh.y += wh.vy;
+        wh.alpha -= dt * 0.055;
+        if (wh.alpha <= 0) { whispers.splice(i, 1); continue; }
+        ctx.save();
+        ctx.font = "500 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = `hsla(${wh.hue}, 92%, 78%, ${wh.alpha})`;
+        ctx.fillText(wh.text, wh.x, wh.y);
+        ctx.restore();
+      }
+
+      // Halo ring
       ctx.save();
       ctx.translate(cx, baseY - Math.min(130, h * 0.25) + state.kneel * 35);
       ctx.strokeStyle = `hsla(${state.secHue}, 98%, 78%, 0.65)`;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 56 + state.wingBurst * 18, 12, Math.sin(time * 0.002) * 0.12, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 56 + state.wingBurst * 18 + state.cadencePulse * 6, 12, Math.sin(time * 0.002) * 0.12, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      // Calligraphic wing sweeps
+      // Calligraphic wings
       drawWingCalligram(cx, baseY, -1, time);
       drawWingCalligram(cx, baseY, 1, time);
 
-      // Sculpted text-as-body curve
+      // Sliding-window spine (keeps full sentences legible)
       const rawText = (editor.value || "#GraceSourceCode").trim();
-      const glyphs = Array.from(rawText);
+      const allGlyphs = Array.from(rawText);
+      const glyphs = allGlyphs.slice(-SPINE_WINDOW);
       const count = Math.max(1, glyphs.length);
-      const spineHeight = Math.min(230, h * 0.52) * (1 - state.kneel * 0.32);
+      const spineHeight = Math.min(240, h * 0.54) * (1 - state.kneel * 0.3);
 
       ctx.save();
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
       for (let i = 0; i < count; i++) {
-        const t = count === 1 ? 0.5 : i / (count - 1); // 0 top -> 1 bottom
+        const t = count === 1 ? 0.5 : i / (count - 1);
         const y = baseY - spineHeight * 0.5 + t * spineHeight;
 
-        // Hourglass waist pinch + dance choreography
-        const waistPinch = Math.sin(t * Math.PI * 3) * 24;
+        const waistPinch = Math.sin(t * Math.PI * 3) * 20;
+        const cadenceWave = Math.sin(t * Math.PI * 2 - time * 0.007) * (6 + state.cadencePulse * 14);
         const waveAmp = state.mode === "wave" ? Math.sin(t * Math.PI * 2.5 - time * 0.012) * 44 : 0;
         const twerkAmp = state.mode === "twerk" && t > 0.55 ? Math.sin(time * 0.03) * 28 * (t - 0.5) * 2 : 0;
         const lashAmp = state.lash * Math.sin(t * Math.PI) * 95;
-        const spinAmp = Math.cos(state.spin + t * Math.PI * 2) * (state.mode === "spin" ? 68 : 14);
+        const spinAmp = Math.cos(state.spin + t * Math.PI * 2) * (state.mode === "spin" ? 68 : 12);
         const hoverAmp = state.mode === "hover" ? Math.sin(time * 0.004 + t * 4) * 14 : 0;
         const flutterAmp = state.flutter > 0 ? Math.sin(time * 0.06 + i) * state.flutter * 5 : 0;
 
-        const x = cx + waistPinch * 0.45 + waveAmp + twerkAmp + lashAmp + spinAmp + hoverAmp + flutterAmp;
-        const size = 14 + Math.sin(t * Math.PI) * 10 + (state.mode === "lash" ? 3 : 0);
-        const ch = glyphs[i % glyphs.length];
+        const x = cx + waistPinch * 0.4 + cadenceWave + waveAmp + twerkAmp + lashAmp + spinAmp + hoverAmp + flutterAmp;
+        const size = 15 + Math.sin(t * Math.PI) * 8 + (state.mode === "lash" ? 3 : 0);
+        const ch = glyphs[i];
+        const ageFade = 0.45 + t * 0.55;
 
         ctx.shadowColor = `hsla(${state.hue}, 100%, 65%, 0.85)`;
-        ctx.shadowBlur = 12;
-        ctx.font = `${t > 0.45 && t < 0.65 ? 700 : 500} ${size.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        ctx.fillStyle = `hsla(${t < 0.5 ? state.hue : state.secHue}, 98%, ${70 + Math.sin(t * Math.PI) * 18}%, ${0.55 + t * 0.45})`;
+        ctx.shadowBlur = 11;
+        ctx.font = `${t > 0.45 && t < 0.7 ? 700 : 500} ${size.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillStyle = `hsla(${t < 0.5 ? state.hue : state.secHue}, 98%, ${72 + Math.sin(t * Math.PI) * 16}%, ${ageFade})`;
         ctx.fillText(ch, x, y);
       }
       ctx.restore();
@@ -591,7 +656,7 @@
         s.x += s.vx;
         s.y += s.vy;
         s.vy += 0.08;
-        s.life -= 0.022;
+        s.life -= dt * 1.3;
         if (s.life <= 0) { sparks.splice(i, 1); continue; }
         ctx.fillStyle = `hsla(${s.hue}, 98%, 76%, ${s.life})`;
         ctx.beginPath();
