@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>#GraceSourceCode // Kinetic Angel</title>
+  <title>#GraceSourceCode // Kinetic Calligram</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23f472b6'/></svg>" />
   <style>
     :root {
@@ -105,7 +105,7 @@
     <div class="brand">
       <strong>#GraceSourceCode</strong>
       <span class="badge" id="audioStatus">Audio: Standby</span>
-      <span class="badge" id="moveBadge">Pose: Glide</span>
+      <span class="badge" id="moveBadge">Form: Veil</span>
     </div>
     <div class="controls">
       <button id="soundToggle" type="button">Sound: ON</button>
@@ -160,24 +160,25 @@
     let destNode = null;
     let lastToneTime = 0;
 
-    const d = {
-      x: 0, y: 0, vx: 0, vy: 0,
+    const state = {
       hue: 330, targetHue: 330,
       secHue: 295, targetSecHue: 295,
+      mode: "veil", modeTimer: 0,
+      energy: 0.25,
       spin: 0, spinVel: 0,
-      twerk: 0, wave: 0, kneel: 0,
-      energy: 0.25, suspend: 0,
-      wingFlap: 0, wingFlutter: 0, wingSpread: 0.7,
-      move: "glide", moveTimer: 0,
-      ribbons: [[], [], [], []]
+      lash: 0,
+      kneel: 0,
+      flutter: 0,
+      wingBurst: 0,
+      orbitAngle: 0
     };
-    const ghostTexts = [];
 
+    const sparks = [];
     let events = [];
     let isPlaying = false;
     let playTimer = null;
     let lastInputTime = performance.now();
-    let lastLaughHit = "";
+    let lastLaughLen = -1;
 
     let mediaRecorder = null;
     let recordedChunks = [];
@@ -189,8 +190,6 @@
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      d.x = rect.width * 0.5;
-      d.y = rect.height * 0.52;
     }
     window.addEventListener("resize", resize);
     resize();
@@ -218,7 +217,6 @@
         }
         if (audioCtx.state !== "running") {
           audioCtx.resume().catch(() => {});
-          // Silent 1-sample buffer unlocks iOS Safari immediately inside gesture
           const buf = audioCtx.createBuffer(1, 1, 22050);
           const src = audioCtx.createBufferSource();
           src.buffer = buf;
@@ -273,46 +271,43 @@
       });
     }
 
-    function setMove(name, duration = 1.6) {
-      d.move = name;
-      d.moveTimer = duration;
-      moveBadge.textContent = "Pose: " + name.charAt(0).toUpperCase() + name.slice(1);
+    function setMode(name, duration = 2.0) {
+      state.mode = name;
+      state.modeTimer = duration;
+      moveBadge.textContent = "Form: " + name.charAt(0).toUpperCase() + name.slice(1);
     }
 
     function applyToneColor(text) {
       const lower = text.toLowerCase();
-      // Default neon pink
-      let h1 = 330, h2 = 295;
-      if (/\bhell\b/.test(lower)) {
-        h1 = 4; h2 = 28; // deep ember crimson
-      } else if (/(collapse|dark|shadow|pain|blood|storm)/.test(lower)) {
-        h1 = 348; h2 = 16;
-      } else if (/(wave|flow|ocean|calm|water|breeze)/.test(lower)) {
-        h1 = 192; h2 = 285; // electric cyan & violet
-      } else if (/(fire|energy|3n3rg|spark|gold|sun|hot|glow)/.test(lower)) {
-        h1 = 32; h2 = 330; // molten gold & neon pink
-      } else if (/(green|nature|emerald|life|grow|alive)/.test(lower)) {
-        h1 = 152; h2 = 298; // emerald & magenta
-      } else if (/(sad|night|blue|alone|quiet|moon)/.test(lower)) {
-        h1 = 235; h2 = 290; // indigo & violet
-      } else if (/(love|angel|sweet|rose|pink|grace)/.test(lower)) {
-        h1 = 330; h2 = 42; // neon pink & rose-gold
-      }
-      d.targetHue = h1;
-      d.targetSecHue = h2;
+      let h1 = 330, h2 = 295; // Neon pink default
+      if (/\bhell\b/.test(lower)) { h1 = 4; h2 = 24; }
+      else if (/(collapse|dark|shadow|blood|storm)/.test(lower)) { h1 = 348; h2 = 16; }
+      else if (/(wave|flow|ocean|calm|water|breeze)/.test(lower)) { h1 = 192; h2 = 285; }
+      else if (/(fire|energy|3n3rg|spark|gold|sun|glow)/.test(lower)) { h1 = 34; h2 = 330; }
+      else if (/(green|emerald|life|grow|alive)/.test(lower)) { h1 = 152; h2 = 298; }
+      else if (/(sad|night|blue|alone|quiet|moon)/.test(lower)) { h1 = 235; h2 = 292; }
+      else if (/(love|angel|sweet|rose|pink|grace)/.test(lower)) { h1 = 330; h2 = 42; }
+      state.targetHue = h1;
+      state.targetSecHue = h2;
     }
 
-    function spawnGhostText(ch) {
-      ghostTexts.push({
-        text: ch,
-        x: d.x + (Math.random() - 0.5) * 180,
-        y: d.y - 70 + (Math.random() - 0.5) * 50,
-        vy: -0.5 - Math.random() * 0.45,
-        alpha: 0.78,
-        size: 16 + Math.random() * 14,
-        hue: d.hue
-      });
-      if (ghostTexts.length > 20) ghostTexts.shift();
+    function emitFeatherSparks(count, hue) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = rect.width * 0.5;
+      const cy = rect.height * 0.48;
+      for (let i = 0; i < count; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        sparks.push({
+          x: cx + side * (18 + Math.random() * 24),
+          y: cy - 20 + (Math.random() - 0.5) * 40,
+          vx: side * (1.8 + Math.random() * 4.5),
+          vy: -1.5 - Math.random() * 3.5,
+          life: 1,
+          size: 2 + Math.random() * 3.5,
+          hue
+        });
+      }
+      if (sparks.length > 120) sparks.splice(0, sparks.length - 120);
     }
 
     function triggerChoreography(text, record = true) {
@@ -321,86 +316,75 @@
       lastInputTime = now;
       if (record && !isPlaying) events.push({ text, delta });
 
-      const cadenceBoost = Math.min(1.6, 420 / delta);
-      d.energy = Math.min(1, d.energy + 0.14 * cadenceBoost);
+      const cadence = Math.min(1.7, 420 / delta);
+      state.energy = Math.min(1.3, state.energy + 0.16 * cadence);
 
       const lower = text.toLowerCase();
-      const tail = text.slice(-8).toLowerCase();
+      const tail = text.slice(-10).toLowerCase();
       const ch = Array.from(text).pop() || "";
       applyToneColor(text);
 
-      // Wing flap triggers: emojis, exclamation points, laughter
       if (EMOJI_RE.test(ch)) {
-        d.wingFlap = 1.0;
-        d.wingSpread = 1.25;
-        d.vy -= 5;
-        spawnGhostText(ch);
+        state.wingBurst = 1.2;
+        state.flutter = Math.max(state.flutter, 1.4);
+        emitFeatherSparks(14, state.hue);
         playTone(740, 0.22, "sine", 0.2);
       }
       if (ch === "!") {
-        d.wingFlap = 1.15;
-        d.wingSpread = 1.3;
+        state.wingBurst = 1.4;
+        state.lash = 1.0;
+        emitFeatherSparks(18, state.secHue);
         playTone(622.25, 0.18, "triangle", 0.24);
       }
-      const laughMatch = lower.slice(-14).match(LAUGH_RE);
-      if (laughMatch && text.length !== lastLaughHit) {
-        lastLaughHit = text.length;
-        d.wingFlutter = 2.1;
-        d.wingSpread = 1.15;
+      if (LAUGH_RE.test(lower.slice(-16)) && text.length !== lastLaughLen) {
+        lastLaughLen = text.length;
+        state.flutter = 2.6;
+        state.wingBurst = 1.0;
+        emitFeatherSparks(12, state.hue);
         playTone(587.33, 0.12, "sine", 0.18);
       }
 
-      // Keyword dance moves
       if (/\bhell\b/.test(tail)) {
-        setMove("kneel", 3.0);
-        d.kneel = 1.0;
-        d.wingSpread = 0.35;
-        d.vy += 12;
+        setMode("kneel", 3.2);
+        state.kneel = 1.0;
         playTone(110, 0.55, "sawtooth", 0.24);
       } else if (/(twerk|bounce|shake)/.test(tail)) {
-        setMove("twerk", 2.4);
-        d.twerk = 1.0;
-        d.kneel = 0;
+        setMode("twerk", 2.4);
+        state.kneel = 0;
         playTone(146.83, 0.18, "triangle", 0.26);
       } else if (/(wave|flow|ripple)/.test(tail)) {
-        setMove("wave", 2.4);
-        d.wave = 1.0;
-        d.kneel = 0;
+        setMode("wave", 2.5);
+        state.kneel = 0;
         playTone(392, 0.26, "sine", 0.2);
       } else if (/(spin|turn|twirl|pirouette)/.test(tail)) {
-        setMove("pirouette", 2.2);
-        d.spinVel = 0.28;
-        d.kneel = 0;
+        setMode("spin", 2.3);
+        state.spinVel = 0.22;
+        state.kneel = 0;
         playTone(523.25, 0.22, "triangle", 0.2);
       }
 
-      // Punctuation choreography
       if (text.slice(-3).includes("->")) {
-        setMove("arabesque", 1.9);
-        d.vx += 11;
-        d.kneel = 0;
+        setMode("lash", 2.0);
+        state.lash = 1.2;
+        state.kneel = 0;
         playTone(660, 0.18, "sawtooth", 0.15);
       } else if (text.slice(-3) === "...") {
-        setMove("hover", 2.0);
-        d.suspend = 1.4;
-        d.wingSpread = 1.05;
+        setMode("hover", 2.2);
+        state.wingBurst = Math.max(state.wingBurst, 0.8);
         playTone(392, 0.38, "sine", 0.18);
       } else if (ch === ",") {
-        setMove("pirouette", 1.5);
-        d.spinVel = 0.22;
+        setMode("spin", 1.5);
+        state.spinVel = 0.18;
         playTone(440, 0.12, "sine", 0.18);
       } else if (ch === "." || ch === "?") {
-        if (d.move !== "kneel") setMove("dip", 1.2);
-        d.vy += 8;
+        if (state.mode !== "kneel") setMode("drop", 1.2);
         playTone(220, 0.22, "triangle", 0.22);
       } else if (ch === "—" || ch === "-") {
-        setMove("vogue", 1.2);
-        d.vx *= -1.25;
+        setMode("lash", 1.2);
+        state.lash = -0.9;
         playTone(587.33, 0.14, "square", 0.1);
       } else if (ch && !/\s/.test(ch)) {
-        d.vy -= 1.6 * cadenceBoost;
         playTone(330 + (ch.codePointAt(0) % 12) * 24, 0.07, "sine", 0.09);
-        if (text.length % 4 === 0 && !EMOJI_RE.test(ch)) spawnGhostText(ch);
       }
     }
 
@@ -456,7 +440,7 @@
         const url = URL.createObjectURL(new Blob(recordedChunks, { type: "video/webm" }));
         const a = document.createElement("a");
         a.href = url;
-        a.download = "grace-source-code-angel.webm";
+        a.download = "grace-source-code-calligram.webm";
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
       };
@@ -475,11 +459,10 @@
       stopPlayback();
       editor.value = "";
       events = [];
-      ghostTexts.length = 0;
-      d.ribbons.forEach((r) => (r.length = 0));
-      d.targetHue = 330; d.targetSecHue = 295;
-      d.kneel = 0; d.twerk = 0; d.wave = 0; d.spin = 0; d.spinVel = 0;
-      setMove("glide", 0);
+      sparks.length = 0;
+      state.targetHue = 330; state.targetSecHue = 295;
+      state.kneel = 0; state.lash = 0; state.spin = 0; state.spinVel = 0;
+      setMode("veil", 0);
     });
     sampleBtn.addEventListener("click", () => {
       unlockAudio();
@@ -492,235 +475,130 @@
     recBtn.addEventListener("click", toggleRecording);
     editor.addEventListener("input", () => { unlockAudio(); triggerChoreography(editor.value, true); });
 
-    function drawWing(side, sx, sy, time) {
-      const flutter = d.wingFlutter > 0 ? Math.sin(time * 0.045) * 0.42 : 0;
-      const flap = Math.sin(time * 0.022) * d.wingFlap * 0.52;
-      const droop = d.kneel * 0.55;
-      const spread = d.wingSpread + Math.sin(time * 0.002) * 0.05;
-      const rot = side * (0.24 + spread * 0.4 + flap + flutter) + side * droop;
+    function drawWingCalligram(cx, cy, side, time) {
+      const flap = Math.sin(time * 0.022) * state.wingBurst * 0.45 + Math.sin(time * 0.05) * state.flutter * 0.25;
+      const droop = state.kneel * 0.55;
+      const spread = 0.55 + state.wingBurst * 0.45 - droop * 0.35;
 
       ctx.save();
-      ctx.translate(sx + side * 8, sy + 4);
-      ctx.rotate(rot);
-      for (let i = 0; i < 7; i++) {
-        const len = (132 - i * 15) * (0.72 + spread * 0.34);
-        const tx = side * len;
-        const ty = -len * 0.28 + i * 21;
-        ctx.strokeStyle = `hsla(${i % 2 === 0 ? d.hue : d.secHue}, 96%, 72%, ${0.72 - i * 0.07})`;
-        ctx.lineWidth = Math.max(1.4, 4.6 - i * 0.5);
-        ctx.lineCap = "round";
+      ctx.translate(cx + side * 22, cy - 10 + state.kneel * 28);
+      for (let i = 0; i < 4; i++) {
+        const len = (120 - i * 18) * spread;
+        const angle = side * (0.25 + i * 0.16 + flap * (0.5 + i * 0.12)) + side * droop;
+        ctx.save();
+        ctx.rotate(angle);
+        const grad = ctx.createLinearGradient(0, 0, side * len, -len * 0.35);
+        grad.addColorStop(0, `hsla(${state.hue}, 98%, 74%, ${0.7 - i * 0.12})`);
+        grad.addColorStop(1, `hsla(${state.secHue}, 98%, 78%, 0)`);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = Math.max(1.2, 3.2 - i * 0.55);
         ctx.beginPath();
-        ctx.moveTo(0, i * 4);
-        ctx.quadraticCurveTo(side * len * 0.52, -len * 0.46 + i * 12, tx, ty);
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(side * len * 0.55, -len * 0.52, side * len, -len * 0.12);
         ctx.stroke();
-        if (i < 6) {
-          ctx.fillStyle = `hsla(${d.hue}, 88%, 62%, 0.055)`;
-          ctx.beginPath();
-          ctx.moveTo(0, i * 4);
-          ctx.quadraticCurveTo(side * len * 0.52, -len * 0.46 + i * 12, tx, ty);
-          ctx.quadraticCurveTo(side * len * 0.32, ty + 20, 0, (i + 1) * 7);
-          ctx.closePath();
-          ctx.fill();
-        }
+        ctx.restore();
       }
-      ctx.restore();
-      return {
-        x: sx + side * Math.cos(rot) * (112 * (0.75 + spread * 0.28)),
-        y: sy + Math.sin(rot) * 48 - 26
-      };
-    }
-
-    function drawAngel(time) {
-      const rect = canvas.getBoundingClientRect();
-      const s = Math.min(1.08, Math.max(0.68, rect.height / 470));
-
-      const waveOffset = d.wave * Math.sin(time * 0.012);
-      const twerkBounce = d.twerk * Math.sin(time * 0.028) * 14;
-      const hipShift = d.twerk * Math.sin(time * 0.028) * 12 + waveOffset * 18;
-      const spinScaleX = Math.cos(d.spin) || 0.15;
-      const dropY = d.kneel * 56;
-
-      ctx.save();
-      ctx.translate(d.x, d.y + dropY * s);
-      ctx.scale(s, s);
-
-      // Subtle pole behind dancer for arabesque/vogue reference feel
-      ctx.save();
-      const pg = ctx.createLinearGradient(0, -210, 0, 190);
-      pg.addColorStop(0, "rgba(255,255,255,0)");
-      pg.addColorStop(0.5, `hsla(${d.secHue}, 90%, 76%, 0.16)`);
-      pg.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.strokeStyle = pg;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(52, -210);
-      ctx.lineTo(52, 190);
-      ctx.stroke();
-      ctx.restore();
-
-      const sx = waveOffset * 12;
-      const sy = -42 + d.kneel * 18 + twerkBounce * 0.3;
-      const hx = hipShift;
-      const hy = 20 + twerkBounce;
-
-      // Wings drawn behind body
-      const lTip = drawWing(-1, sx, sy, time);
-      const rTip = drawWing(1, sx, sy, time);
-
-      // Ribbons
-      const anchors = [
-        { x: sx, y: sy - 46 },
-        { x: hx, y: hy + 8 },
-        lTip,
-        rTip
-      ];
-      anchors.forEach((pt, idx) => {
-        const ribbon = d.ribbons[idx];
-        ribbon.push({ x: pt.x, y: pt.y });
-        if (ribbon.length > 24) ribbon.shift();
-        if (ribbon.length < 2) return;
-        const hue = idx % 2 === 0 ? d.hue : d.secHue;
-        for (let i = 1; i < ribbon.length; i++) {
-          const t = i / ribbon.length;
-          ctx.strokeStyle = `hsla(${hue}, 95%, 70%, ${t * 0.36})`;
-          ctx.lineWidth = t * (idx === 1 ? 5.5 : 3.8);
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(ribbon[i - 1].x, ribbon[i - 1].y);
-          ctx.lineTo(ribbon[i].x, ribbon[i].y);
-          ctx.stroke();
-        }
-      });
-
-      // Sculpted hourglass body with 3D-illusion pirouette scale
-      ctx.save();
-      ctx.scale(Math.sign(spinScaleX) * Math.max(0.28, Math.abs(spinScaleX)), 1);
-      ctx.shadowColor = `hsla(${d.hue}, 100%, 64%, 0.9)`;
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = "#0b0610";
-      ctx.strokeStyle = `hsla(${d.hue}, 96%, 78%, 0.96)`;
-      ctx.lineWidth = 2.4;
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-
-      // Head + bowed head on kneel + halo
-      const headY = sy - 26 + d.kneel * 12;
-      const headX = sx + d.kneel * 12;
-      ctx.beginPath();
-      ctx.ellipse(headX, headY, 9.5, 11.5, d.kneel * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = `hsla(${d.secHue}, 98%, 82%, 0.92)`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(headX, headY - 21, 18, 4.8, d.kneel * 0.25, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Torso (curvy bust -> snatched waist -> flared hips)
-      ctx.strokeStyle = `hsla(${d.hue}, 96%, 78%, 0.96)`;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(sx - 14, sy - 6);
-      ctx.bezierCurveTo(sx - 23, sy + 14, hx - 9, sy + 38, hx - 10, hy - 14);
-      ctx.bezierCurveTo(hx - 14, hy - 2, hx - 26, hy + 4, hx - 22, hy + 18);
-      ctx.quadraticCurveTo(hx, hy + 28, hx + 22, hy + 18);
-      ctx.bezierCurveTo(hx + 26, hy + 4, hx + 14, hy - 2, hx + 10, hy - 14);
-      ctx.bezierCurveTo(hx + 9, sy + 38, sx + 22, sy + 14, sx + 14, sy - 6);
-      ctx.quadraticCurveTo(sx, sy - 11, sx - 14, sy - 6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Curved arms with wave ripple
-      const armWave = Math.sin(time * 0.014) * d.wave * 24;
-      ctx.lineWidth = 3.8;
-      ctx.beginPath();
-      ctx.moveTo(sx - 14, sy);
-      ctx.quadraticCurveTo(sx - 38, sy + 16 + armWave, sx - 52, sy - 14 - armWave);
-      ctx.moveTo(sx + 14, sy);
-      ctx.quadraticCurveTo(sx + 38, sy - 12 - armWave, sx + 52, sy - 34 + armWave);
-      ctx.stroke();
-
-      // Legs + stiletto heels (or kneeling pose on "hell")
-      ctx.lineWidth = 4.6;
-      if (d.kneel > 0.35) {
-        // Kneeling on stage floor
-        ctx.beginPath();
-        ctx.moveTo(hx - 12, hy + 16);
-        ctx.quadraticCurveTo(hx - 30, hy + 52, hx - 12, hy + 68);
-        ctx.lineTo(hx + 22, hy + 68);
-        ctx.moveTo(hx + 12, hy + 16);
-        ctx.quadraticCurveTo(hx + 28, hy + 50, hx + 6, hy + 68);
-        ctx.stroke();
-      } else {
-        const legExt = d.move === "arabesque" ? 38 : 0;
-        const lKneeY = hy + 62;
-        const rKneeY = hy + 58 - legExt * 0.4;
-        // Left leg + heel
-        ctx.beginPath();
-        ctx.moveTo(hx - 11, hy + 16);
-        ctx.quadraticCurveTo(hx - 28, lKneeY - 10, hx - 22, lKneeY + 46);
-        ctx.lineTo(hx - 30, lKneeY + 54);
-        ctx.moveTo(hx - 22, lKneeY + 46);
-        ctx.lineTo(hx - 19, lKneeY + 55);
-        // Right leg + heel
-        ctx.moveTo(hx + 11, hy + 16);
-        ctx.quadraticCurveTo(hx + 28 + legExt * 0.5, rKneeY - 8, hx + 20 + legExt, rKneeY + 44 - legExt * 0.6);
-        ctx.lineTo(hx + 28 + legExt, rKneeY + 52 - legExt * 0.6);
-        ctx.stroke();
-      }
-
-      ctx.restore();
       ctx.restore();
     }
 
     function draw(time = 0) {
       const rect = canvas.getBoundingClientRect();
-      ctx.fillStyle = "rgba(6, 6, 11, 0.36)";
-      ctx.fillRect(0, 0, rect.width, rect.height);
+      const w = rect.width;
+      const h = rect.height;
 
-      const cx = rect.width * 0.5;
-      const cy = rect.height * 0.52;
-      if (d.suspend > 0) d.suspend = Math.max(0, d.suspend - 0.02);
-      else {
-        d.vx += (cx - d.x) * 0.01;
-        d.vy += (cy - d.y) * 0.01;
-      }
-      d.vx *= 0.9; d.vy *= 0.9;
-      d.x += d.vx; d.y += d.vy;
+      ctx.fillStyle = "rgba(6, 6, 11, 0.32)";
+      ctx.fillRect(0, 0, w, h);
 
-      d.spin += d.spinVel;
-      d.spinVel *= 0.95;
-      if (Math.abs(d.spinVel) < 0.005) d.spin *= 0.88;
+      // Smooth physics updates
+      state.hue += (state.targetHue - state.hue) * 0.06;
+      state.secHue += (state.targetSecHue - state.secHue) * 0.06;
+      state.energy = Math.max(0.22, state.energy * 0.985);
+      state.wingBurst = Math.max(0, state.wingBurst * 0.94);
+      state.flutter = Math.max(0, state.flutter - 0.035);
+      state.lash *= 0.91;
+      state.spin += state.spinVel;
+      state.spinVel *= 0.95;
+      state.orbitAngle += 0.014 + state.energy * 0.02;
+      state.kneel = state.mode === "kneel" ? Math.min(1, state.kneel + 0.06) : Math.max(0, state.kneel * 0.94);
 
-      d.twerk = Math.max(0, d.twerk * 0.975);
-      d.wave = Math.max(0, d.wave * 0.975);
-      d.kneel = d.move === "kneel" ? Math.min(1, d.kneel + 0.06) : Math.max(0, d.kneel * 0.94);
-      d.wingFlap = Math.max(0, d.wingFlap * 0.94);
-      d.wingFlutter = Math.max(0, d.wingFlutter - 0.03);
-      d.wingSpread += (0.7 - d.wingSpread) * 0.03;
-      d.hue += (d.targetHue - d.hue) * 0.06;
-      d.secHue += (d.targetSecHue - d.secHue) * 0.06;
-
-      if (d.moveTimer > 0) {
-        d.moveTimer -= 0.016;
-        if (d.moveTimer <= 0) setMove("glide", 0);
+      if (state.modeTimer > 0) {
+        state.modeTimer -= 0.016;
+        if (state.modeTimer <= 0) setMode("veil", 0);
       }
 
-      for (let i = ghostTexts.length - 1; i >= 0; i--) {
-        const g = ghostTexts[i];
-        g.y += g.vy;
-        g.alpha -= 0.009;
-        if (g.alpha <= 0) { ghostTexts.splice(i, 1); continue; }
-        ctx.save();
-        ctx.font = `600 ${g.size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        ctx.fillStyle = `hsla(${g.hue}, 96%, 80%, ${g.alpha * 0.55})`;
-        ctx.fillText(g.text, g.x, g.y);
-        ctx.restore();
+      const cx = w * 0.5;
+      const baseY = h * 0.48 + state.kneel * Math.min(80, h * 0.16);
+
+      // Ambient radial aura
+      const aura = ctx.createRadialGradient(cx, baseY, 10, cx, baseY, Math.min(w, h) * 0.42);
+      aura.addColorStop(0, `hsla(${state.hue}, 100%, 62%, ${0.14 + state.energy * 0.08})`);
+      aura.addColorStop(1, "rgba(6, 6, 11, 0)");
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, w, h);
+
+      // Halo rings above the calligram
+      ctx.save();
+      ctx.translate(cx, baseY - Math.min(130, h * 0.25) + state.kneel * 35);
+      ctx.strokeStyle = `hsla(${state.secHue}, 98%, 78%, 0.65)`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 56 + state.wingBurst * 18, 12, Math.sin(time * 0.002) * 0.12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Calligraphic wing sweeps
+      drawWingCalligram(cx, baseY, -1, time);
+      drawWingCalligram(cx, baseY, 1, time);
+
+      // Sculpted text-as-body curve
+      const rawText = (editor.value || "#GraceSourceCode").trim();
+      const glyphs = Array.from(rawText);
+      const count = Math.max(1, glyphs.length);
+      const spineHeight = Math.min(230, h * 0.52) * (1 - state.kneel * 0.32);
+
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < count; i++) {
+        const t = count === 1 ? 0.5 : i / (count - 1); // 0 top -> 1 bottom
+        const y = baseY - spineHeight * 0.5 + t * spineHeight;
+
+        // Hourglass waist pinch + dance choreography
+        const waistPinch = Math.sin(t * Math.PI * 3) * 24;
+        const waveAmp = state.mode === "wave" ? Math.sin(t * Math.PI * 2.5 - time * 0.012) * 44 : 0;
+        const twerkAmp = state.mode === "twerk" && t > 0.55 ? Math.sin(time * 0.03) * 28 * (t - 0.5) * 2 : 0;
+        const lashAmp = state.lash * Math.sin(t * Math.PI) * 95;
+        const spinAmp = Math.cos(state.spin + t * Math.PI * 2) * (state.mode === "spin" ? 68 : 14);
+        const hoverAmp = state.mode === "hover" ? Math.sin(time * 0.004 + t * 4) * 14 : 0;
+        const flutterAmp = state.flutter > 0 ? Math.sin(time * 0.06 + i) * state.flutter * 5 : 0;
+
+        const x = cx + waistPinch * 0.45 + waveAmp + twerkAmp + lashAmp + spinAmp + hoverAmp + flutterAmp;
+        const size = 14 + Math.sin(t * Math.PI) * 10 + (state.mode === "lash" ? 3 : 0);
+        const ch = glyphs[i % glyphs.length];
+
+        ctx.shadowColor = `hsla(${state.hue}, 100%, 65%, 0.85)`;
+        ctx.shadowBlur = 12;
+        ctx.font = `${t > 0.45 && t < 0.65 ? 700 : 500} ${size.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillStyle = `hsla(${t < 0.5 ? state.hue : state.secHue}, 98%, ${70 + Math.sin(t * Math.PI) * 18}%, ${0.55 + t * 0.45})`;
+        ctx.fillText(ch, x, y);
+      }
+      ctx.restore();
+
+      // Feather & exclamation sparks
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vy += 0.08;
+        s.life -= 0.022;
+        if (s.life <= 0) { sparks.splice(i, 1); continue; }
+        ctx.fillStyle = `hsla(${s.hue}, 98%, 76%, ${s.life})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size * s.life, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      drawAngel(time);
       requestAnimationFrame(draw);
     }
     requestAnimationFrame(draw);
