@@ -2,36 +2,40 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>#GraceSourceCode // Kinetic Text Visualizer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>#GraceSourceCode // Kinetic Angel</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23f472b6'/></svg>" />
   <style>
     :root {
-      --bg: #07080d;
-      --panel: rgba(16, 19, 29, 0.88);
+      --bg: #06060b;
+      --panel: rgba(14, 16, 26, 0.92);
       --border: rgba(255, 255, 255, 0.12);
       --text: #f3f5fa;
       --muted: #9aa5b8;
-      --accent: #7dd3fc;
       --pulse: #f472b6;
     }
-    * { box-sizing: border-box; }
-    body {
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
       margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
       background: var(--bg);
       color: var(--text);
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    body {
       display: grid;
-      grid-template-rows: auto 1fr auto;
-      min-height: 100vh;
+      grid-template-rows: auto minmax(0, 1fr) auto;
     }
     header, footer {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 6px 10px;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 16px;
+      padding: 8px 12px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
       z-index: 2;
@@ -39,54 +43,66 @@
     footer {
       border-top: 1px solid var(--border);
       border-bottom: none;
-      gap: 12px;
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
     }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     button, select {
       background: #151a26;
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 13px;
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 12px;
       cursor: pointer;
     }
-    button:hover { border-color: var(--pulse); }
+    button:hover, button:active { border-color: var(--pulse); }
     .badge {
-      font-size: 12px;
-      padding: 4px 8px;
+      font-size: 11px;
+      padding: 2px 7px;
       border-radius: 999px;
       border: 1px solid var(--border);
       color: var(--muted);
-      margin-left: 8px;
     }
     .badge.ok { color: #86efac; border-color: rgba(134, 239, 172, 0.4); }
     canvas {
       width: 100%;
       height: 100%;
-      min-height: 320px;
+      min-height: 0;
       display: block;
+    }
+    .console-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
     textarea {
       width: 100%;
-      min-height: 76px;
-      resize: vertical;
+      height: 54px;
+      resize: none;
       background: #0d111a;
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
+      border-radius: 8px;
+      padding: 7px 10px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 14px;
+      font-size: 13px;
     }
-    .console-wrap { flex: 1 1 420px; display: flex; flex-direction: column; gap: 8px; }
-    .playback-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    progress { flex: 1 1 160px; height: 8px; }
+    .playback-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    progress { flex: 1 1 100px; height: 7px; }
+    @media (max-width: 600px) {
+      header { padding: 6px 10px; }
+      footer { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
+      .brand { font-size: 13px; }
+      button, select { padding: 5px 8px; font-size: 11.5px; }
+      textarea { height: 48px; font-size: 12.5px; }
+    }
   </style>
 </head>
 <body>
   <header>
-    <div>
+    <div class="brand">
       <strong>#GraceSourceCode</strong>
       <span class="badge" id="audioStatus">Audio: Standby</span>
       <span class="badge" id="moveBadge">Pose: Glide</span>
@@ -103,7 +119,7 @@
 
   <footer>
     <div class="console-wrap">
-      <textarea id="editor" placeholder="Type with punctuation (., ,, —, ..., ->) and emojis ✨ to choreograph the angel..."></textarea>
+      <textarea id="editor" placeholder="Type: wave, twerk, spin, hell, haha, !, ->, ..., emojis ✨"></textarea>
       <div class="playback-row">
         <button id="playBtn" type="button">Play Back</button>
         <button id="recBtn" type="button">REC</button>
@@ -119,8 +135,9 @@
   </footer>
 
   <script>
-    const SAMPLE = "if attention collapses the wave -> then 3N3RG¥ flows down the road you chose... ✨ #GraceSourceCode";
+    const SAMPLE = "Watch the wave flow -> spin, haha! twerk... then fall to hell... ✨ #GraceSourceCode";
     const EMOJI_RE = /\p{Extended_Pictographic}/u;
+    const LAUGH_RE = /(?:ha){2,}|(?:he){2,}|\blol\b|\blmao\b|\brofl\b|😂|🤣/i;
 
     const canvas = document.getElementById("stage");
     const ctx = canvas.getContext("2d");
@@ -143,15 +160,16 @@
     let destNode = null;
     let lastToneTime = 0;
 
-    const dancer = {
+    const d = {
       x: 0, y: 0, vx: 0, vy: 0,
-      lean: 0, arch: 0, twist: 0, scale: 1,
       hue: 330, targetHue: 330,
-      secondaryHue: 300, targetSecondaryHue: 290,
+      secHue: 295, targetSecHue: 295,
+      spin: 0, spinVel: 0,
+      twerk: 0, wave: 0, kneel: 0,
       energy: 0.25, suspend: 0,
-      wingFlap: 0, wingSpread: 0.65,
+      wingFlap: 0, wingFlutter: 0, wingSpread: 0.7,
       move: "glide", moveTimer: 0,
-      ribbons: [[], [], [], []] // halo, waist, lWingTip, rWingTip
+      ribbons: [[], [], [], []]
     };
     const ghostTexts = [];
 
@@ -159,6 +177,7 @@
     let isPlaying = false;
     let playTimer = null;
     let lastInputTime = performance.now();
+    let lastLaughHit = "";
 
     let mediaRecorder = null;
     let recordedChunks = [];
@@ -170,41 +189,49 @@
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (!dancer.x && !dancer.y) {
-        dancer.x = rect.width * 0.5;
-        dancer.y = rect.height * 0.54;
-      }
+      d.x = rect.width * 0.5;
+      d.y = rect.height * 0.52;
     }
     window.addEventListener("resize", resize);
     resize();
 
     function unlockAudio() {
-      if (!audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        audioCtx = new AC();
-        masterGain = audioCtx.createGain();
-        masterGain.gain.value = 0.45;
-
-        limiter = audioCtx.createDynamicsCompressor();
-        limiter.threshold.value = -10;
-        limiter.knee.value = 18;
-        limiter.ratio.value = 8;
-        limiter.attack.value = 0.005;
-        limiter.release.value = 0.12;
-
-        masterGain.connect(limiter);
-        limiter.connect(audioCtx.destination);
-        if (audioCtx.createMediaStreamDestination) {
-          destNode = audioCtx.createMediaStreamDestination();
-          limiter.connect(destNode);
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.5;
+          limiter = audioCtx.createDynamicsCompressor();
+          limiter.threshold.value = -10;
+          limiter.knee.value = 18;
+          limiter.ratio.value = 8;
+          limiter.attack.value = 0.005;
+          limiter.release.value = 0.12;
+          masterGain.connect(limiter);
+          limiter.connect(audioCtx.destination);
+          if (audioCtx.createMediaStreamDestination) {
+            destNode = audioCtx.createMediaStreamDestination();
+            limiter.connect(destNode);
+          }
         }
-      }
-      if (audioCtx.state !== "running") {
-        audioCtx.resume().catch(() => {});
-      }
+        if (audioCtx.state !== "running") {
+          audioCtx.resume().catch(() => {});
+          // Silent 1-sample buffer unlocks iOS Safari immediately inside gesture
+          const buf = audioCtx.createBuffer(1, 1, 22050);
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          src.connect(audioCtx.destination);
+          src.start(0);
+        }
+      } catch (_) {}
       updateAudioBadge();
     }
+
+    ["pointerdown", "touchend", "click"].forEach((evt) => {
+      document.addEventListener(evt, unlockAudio, { passive: true });
+    });
 
     function updateAudioBadge() {
       if (!audioCtx) {
@@ -217,12 +244,11 @@
       audioStatus.className = running ? "badge ok" : "badge";
     }
 
-    function playTone(freq, duration = 0.14, type = "sine", vol = 0.2) {
+    function playTone(freq, duration = 0.14, type = "sine", vol = 0.22) {
       if (!soundEnabled) return;
       const nowMs = performance.now();
-      if (nowMs - lastToneTime < 35) return; // voice throttle prevents dropout at 2x speed
+      if (nowMs - lastToneTime < 35) return;
       lastToneTime = nowMs;
-
       unlockAudio();
       if (!audioCtx || audioCtx.state !== "running") return;
       const now = audioCtx.currentTime;
@@ -235,10 +261,7 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
       gain.connect(masterGain);
-      osc.onended = () => {
-        osc.disconnect();
-        gain.disconnect();
-      };
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
       osc.start(now);
       osc.stop(now + duration + 0.02);
     }
@@ -246,106 +269,137 @@
     function playTestChord() {
       unlockAudio();
       [523.25, 659.25, 783.99].forEach((f, i) => {
-        setTimeout(() => {
-          lastToneTime = 0;
-          playTone(f, 0.28, "triangle", 0.28);
-        }, i * 95);
+        setTimeout(() => { lastToneTime = 0; playTone(f, 0.28, "triangle", 0.3); }, i * 95);
       });
     }
 
-    function setMove(name, duration = 1.4) {
-      dancer.move = name;
-      dancer.moveTimer = duration;
+    function setMove(name, duration = 1.6) {
+      d.move = name;
+      d.moveTimer = duration;
       moveBadge.textContent = "Pose: " + name.charAt(0).toUpperCase() + name.slice(1);
     }
 
     function applyToneColor(text) {
       const lower = text.toLowerCase();
       // Default neon pink
-      let h1 = 330;
-      let h2 = 295;
-
-      if (/(collapse|dark|fall|break|shadow|pain|stop)/.test(lower)) {
-        h1 = 348; h2 = 18; // crimson / ember
-      } else if (/(wave|flow|calm|breathe|ocean|breeze|soft|grace)/.test(lower)) {
-        h1 = 288; h2 = 192; // magenta-lavender / soft cyan
-      } else if (/(energy|3n3rg|fire|spark|glow|light|love|yes|angel)/.test(lower)) {
-        h1 = 322; h2 = 42; // hot pink / rose-gold
-      } else if (/(sad|miss|alone|quiet|night|blue)/.test(lower)) {
-        h1 = 258; h2 = 210; // violet / midnight blue
+      let h1 = 330, h2 = 295;
+      if (/\bhell\b/.test(lower)) {
+        h1 = 4; h2 = 28; // deep ember crimson
+      } else if (/(collapse|dark|shadow|pain|blood|storm)/.test(lower)) {
+        h1 = 348; h2 = 16;
+      } else if (/(wave|flow|ocean|calm|water|breeze)/.test(lower)) {
+        h1 = 192; h2 = 285; // electric cyan & violet
+      } else if (/(fire|energy|3n3rg|spark|gold|sun|hot|glow)/.test(lower)) {
+        h1 = 32; h2 = 330; // molten gold & neon pink
+      } else if (/(green|nature|emerald|life|grow|alive)/.test(lower)) {
+        h1 = 152; h2 = 298; // emerald & magenta
+      } else if (/(sad|night|blue|alone|quiet|moon)/.test(lower)) {
+        h1 = 235; h2 = 290; // indigo & violet
+      } else if (/(love|angel|sweet|rose|pink|grace)/.test(lower)) {
+        h1 = 330; h2 = 42; // neon pink & rose-gold
       }
-      dancer.targetHue = h1;
-      dancer.targetSecondaryHue = h2;
+      d.targetHue = h1;
+      d.targetSecHue = h2;
     }
 
     function spawnGhostText(ch) {
       ghostTexts.push({
         text: ch,
-        x: dancer.x + (Math.random() - 0.5) * 160,
-        y: dancer.y - 75 + (Math.random() - 0.5) * 50,
-        vy: -0.45 - Math.random() * 0.45,
-        alpha: 0.72,
-        size: 15 + Math.random() * 14,
-        hue: dancer.hue
+        x: d.x + (Math.random() - 0.5) * 180,
+        y: d.y - 70 + (Math.random() - 0.5) * 50,
+        vy: -0.5 - Math.random() * 0.45,
+        alpha: 0.78,
+        size: 16 + Math.random() * 14,
+        hue: d.hue
       });
-      if (ghostTexts.length > 22) ghostTexts.shift();
+      if (ghostTexts.length > 20) ghostTexts.shift();
     }
 
     function triggerChoreography(text, record = true) {
       const now = performance.now();
       const delta = Math.min(1600, Math.max(80, now - lastInputTime));
       lastInputTime = now;
-      if (record && !isPlaying) {
-        events.push({ text, delta });
-      }
+      if (record && !isPlaying) events.push({ text, delta });
 
       const cadenceBoost = Math.min(1.6, 420 / delta);
-      dancer.energy = Math.min(1, dancer.energy + 0.14 * cadenceBoost);
+      d.energy = Math.min(1, d.energy + 0.14 * cadenceBoost);
 
-      const tail = text.slice(-4);
+      const lower = text.toLowerCase();
+      const tail = text.slice(-8).toLowerCase();
       const ch = Array.from(text).pop() || "";
       applyToneColor(text);
 
-      // Emoji triggers wing flap!
+      // Wing flap triggers: emojis, exclamation points, laughter
       if (EMOJI_RE.test(ch)) {
-        dancer.wingFlap = 1.0;
-        dancer.wingSpread = 1.15;
-        dancer.vy -= 6;
+        d.wingFlap = 1.0;
+        d.wingSpread = 1.25;
+        d.vy -= 5;
         spawnGhostText(ch);
-        playTone(740, 0.24, "sine", 0.2);
+        playTone(740, 0.22, "sine", 0.2);
+      }
+      if (ch === "!") {
+        d.wingFlap = 1.15;
+        d.wingSpread = 1.3;
+        playTone(622.25, 0.18, "triangle", 0.24);
+      }
+      const laughMatch = lower.slice(-14).match(LAUGH_RE);
+      if (laughMatch && text.length !== lastLaughHit) {
+        lastLaughHit = text.length;
+        d.wingFlutter = 2.1;
+        d.wingSpread = 1.15;
+        playTone(587.33, 0.12, "sine", 0.18);
       }
 
-      if (tail.includes("->")) {
-        setMove("arabesque", 1.8);
-        dancer.vx += 10;
-        dancer.lean += 0.35;
+      // Keyword dance moves
+      if (/\bhell\b/.test(tail)) {
+        setMove("kneel", 3.0);
+        d.kneel = 1.0;
+        d.wingSpread = 0.35;
+        d.vy += 12;
+        playTone(110, 0.55, "sawtooth", 0.24);
+      } else if (/(twerk|bounce|shake)/.test(tail)) {
+        setMove("twerk", 2.4);
+        d.twerk = 1.0;
+        d.kneel = 0;
+        playTone(146.83, 0.18, "triangle", 0.26);
+      } else if (/(wave|flow|ripple)/.test(tail)) {
+        setMove("wave", 2.4);
+        d.wave = 1.0;
+        d.kneel = 0;
+        playTone(392, 0.26, "sine", 0.2);
+      } else if (/(spin|turn|twirl|pirouette)/.test(tail)) {
+        setMove("pirouette", 2.2);
+        d.spinVel = 0.28;
+        d.kneel = 0;
+        playTone(523.25, 0.22, "triangle", 0.2);
+      }
+
+      // Punctuation choreography
+      if (text.slice(-3).includes("->")) {
+        setMove("arabesque", 1.9);
+        d.vx += 11;
+        d.kneel = 0;
         playTone(660, 0.18, "sawtooth", 0.15);
-      } else if (tail.includes("...")) {
+      } else if (text.slice(-3) === "...") {
         setMove("hover", 2.0);
-        dancer.suspend = 1.4;
-        dancer.arch = 0.6;
-        dancer.wingSpread = 1.0;
+        d.suspend = 1.4;
+        d.wingSpread = 1.05;
         playTone(392, 0.38, "sine", 0.18);
-      } else if (ch === "." || ch === "!" || ch === "?") {
-        setMove("dip", 1.2);
-        dancer.vy += 8;
-        dancer.arch = -0.35;
-        dancer.wingSpread = 0.4;
-        playTone(220, 0.22, "triangle", 0.22);
       } else if (ch === ",") {
-        setMove("pirouette", 1.3);
-        dancer.twist += 0.7;
-        dancer.vx += 4;
+        setMove("pirouette", 1.5);
+        d.spinVel = 0.22;
         playTone(440, 0.12, "sine", 0.18);
+      } else if (ch === "." || ch === "?") {
+        if (d.move !== "kneel") setMove("dip", 1.2);
+        d.vy += 8;
+        playTone(220, 0.22, "triangle", 0.22);
       } else if (ch === "—" || ch === "-") {
         setMove("vogue", 1.2);
-        dancer.vx *= -1.25;
-        dancer.lean *= -1.1;
+        d.vx *= -1.25;
         playTone(587.33, 0.14, "square", 0.1);
       } else if (ch && !/\s/.test(ch)) {
-        dancer.vy -= 1.8 * cadenceBoost;
-        dancer.twist += Math.sin(text.length * 0.7) * 0.14;
-        playTone(330 + (ch.codePointAt(0) % 12) * 24, 0.07, "sine", 0.08);
+        d.vy -= 1.6 * cadenceBoost;
+        playTone(330 + (ch.codePointAt(0) % 12) * 24, 0.07, "sine", 0.09);
         if (text.length % 4 === 0 && !EMOJI_RE.test(ch)) spawnGhostText(ch);
       }
     }
@@ -361,10 +415,7 @@
       if (!events.length) {
         if (!editor.value.trim()) return;
         const chars = Array.from(editor.value);
-        events = chars.map((_, i) => ({
-          text: chars.slice(0, i + 1).join(""),
-          delta: 95
-        }));
+        events = chars.map((_, i) => ({ text: chars.slice(0, i + 1).join(""), delta: 95 }));
       }
       unlockAudio();
       stopPlayback();
@@ -372,12 +423,8 @@
       playBtn.textContent = "Pause";
       let idx = 0;
       const speed = parseFloat(speedSelect.value) || 1;
-
       const step = () => {
-        if (!isPlaying || idx >= events.length) {
-          stopPlayback();
-          return;
-        }
+        if (!isPlaying || idx >= events.length) { stopPlayback(); return; }
         const ev = events[idx];
         editor.value = ev.text;
         triggerChoreography(ev.text, false);
@@ -396,24 +443,17 @@
         return;
       }
       if (!window.MediaRecorder || !canvas.captureStream) {
-        alert("Screen/canvas recording is not supported in this browser.");
+        alert("Canvas recording is not supported in this browser.");
         return;
       }
       unlockAudio();
-      const canvasStream = canvas.captureStream(30);
-      const tracks = [...canvasStream.getVideoTracks()];
-      if (destNode && destNode.stream) {
-        tracks.push(...destNode.stream.getAudioTracks());
-      }
-      const combined = new MediaStream(tracks);
+      const tracks = [...canvas.captureStream(30).getVideoTracks()];
+      if (destNode && destNode.stream) tracks.push(...destNode.stream.getAudioTracks());
       recordedChunks = [];
-      mediaRecorder = new MediaRecorder(combined);
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) recordedChunks.push(e.data);
-      };
+      mediaRecorder = new MediaRecorder(new MediaStream(tracks));
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
       mediaRecorder.onstop = () => {
-        const blob = new Blob(recordedChunks, { type: "video/webm" });
-        const url = URL.createObjectURL(blob);
+        const url = URL.createObjectURL(new Blob(recordedChunks, { type: "video/webm" }));
         const a = document.createElement("a");
         a.href = url;
         a.download = "grace-source-code-angel.webm";
@@ -436,122 +476,114 @@
       editor.value = "";
       events = [];
       ghostTexts.length = 0;
-      dancer.ribbons.forEach((r) => (r.length = 0));
-      dancer.targetHue = 330;
-      dancer.targetSecondaryHue = 295;
+      d.ribbons.forEach((r) => (r.length = 0));
+      d.targetHue = 330; d.targetSecHue = 295;
+      d.kneel = 0; d.twerk = 0; d.wave = 0; d.spin = 0; d.spinVel = 0;
       setMove("glide", 0);
     });
     sampleBtn.addEventListener("click", () => {
       unlockAudio();
       stopPlayback();
       const chars = Array.from(SAMPLE);
-      events = chars.map((_, i) => ({
-        text: chars.slice(0, i + 1).join(""),
-        delta: 85
-      }));
+      events = chars.map((_, i) => ({ text: chars.slice(0, i + 1).join(""), delta: 85 }));
       startPlayback();
     });
     playBtn.addEventListener("click", () => (isPlaying ? stopPlayback() : startPlayback()));
     recBtn.addEventListener("click", toggleRecording);
+    editor.addEventListener("input", () => { unlockAudio(); triggerChoreography(editor.value, true); });
 
-    editor.addEventListener("input", () => {
-      unlockAudio();
-      triggerChoreography(editor.value, true);
-    });
-
-    function drawWing(side, shoulderX, shoulderY, time) {
-      const flapAngle = Math.sin(time * 0.018) * dancer.wingFlap * 0.48;
-      const breath = Math.sin(time * 0.0022) * 0.05;
-      const spread = dancer.wingSpread + breath;
-      const angle = side * (0.28 + spread * 0.42 + flapAngle);
+    function drawWing(side, sx, sy, time) {
+      const flutter = d.wingFlutter > 0 ? Math.sin(time * 0.045) * 0.42 : 0;
+      const flap = Math.sin(time * 0.022) * d.wingFlap * 0.52;
+      const droop = d.kneel * 0.55;
+      const spread = d.wingSpread + Math.sin(time * 0.002) * 0.05;
+      const rot = side * (0.24 + spread * 0.4 + flap + flutter) + side * droop;
 
       ctx.save();
-      ctx.translate(shoulderX + side * 6, shoulderY + 6);
-      ctx.rotate(angle);
-
-      const feathers = 5;
-      for (let i = 0; i < feathers; i++) {
-        const len = (118 - i * 16) * (0.78 + spread * 0.3);
-        const sweep = (0.35 + i * 0.22) * side;
-        const tipX = side * len;
-        const tipY = -len * 0.32 + i * 24;
-
-        ctx.strokeStyle = `hsla(${i % 2 === 0 ? dancer.hue : dancer.secondaryHue}, 95%, 72%, ${0.65 - i * 0.08})`;
-        ctx.lineWidth = Math.max(1.5, 4.5 - i * 0.6);
+      ctx.translate(sx + side * 8, sy + 4);
+      ctx.rotate(rot);
+      for (let i = 0; i < 7; i++) {
+        const len = (132 - i * 15) * (0.72 + spread * 0.34);
+        const tx = side * len;
+        const ty = -len * 0.28 + i * 21;
+        ctx.strokeStyle = `hsla(${i % 2 === 0 ? d.hue : d.secHue}, 96%, 72%, ${0.72 - i * 0.07})`;
+        ctx.lineWidth = Math.max(1.4, 4.6 - i * 0.5);
         ctx.lineCap = "round";
-
         ctx.beginPath();
         ctx.moveTo(0, i * 4);
-        ctx.quadraticCurveTo(side * len * 0.55, -len * 0.48 + i * 14, tipX, tipY);
+        ctx.quadraticCurveTo(side * len * 0.52, -len * 0.46 + i * 12, tx, ty);
         ctx.stroke();
-
-        // soft feather membrane
-        if (i < feathers - 1) {
-          ctx.fillStyle = `hsla(${dancer.hue}, 85%, 65%, 0.045)`;
+        if (i < 6) {
+          ctx.fillStyle = `hsla(${d.hue}, 88%, 62%, 0.055)`;
           ctx.beginPath();
           ctx.moveTo(0, i * 4);
-          ctx.quadraticCurveTo(side * len * 0.55, -len * 0.48 + i * 14, tipX, tipY);
-          ctx.quadraticCurveTo(side * len * 0.38, tipY + 18, 0, (i + 1) * 8);
+          ctx.quadraticCurveTo(side * len * 0.52, -len * 0.46 + i * 12, tx, ty);
+          ctx.quadraticCurveTo(side * len * 0.32, ty + 20, 0, (i + 1) * 7);
           ctx.closePath();
           ctx.fill();
         }
       }
       ctx.restore();
-
-      // Return outer wing tip approximation for ribbon anchor
       return {
-        x: shoulderX + side * Math.cos(angle) * (108 * (0.8 + spread * 0.25)),
-        y: shoulderY + Math.sin(angle) * 45 - 32
+        x: sx + side * Math.cos(rot) * (112 * (0.75 + spread * 0.28)),
+        y: sy + Math.sin(rot) * 48 - 26
       };
     }
 
-    function drawAngelSilhouette(time) {
-      const sway = Math.sin(time * 0.0024) * 10 + dancer.twist * 14;
-      const hipX = dancer.x + sway * 0.35;
-      const hipY = dancer.y + 18;
-      const lean = Math.max(-0.45, Math.min(0.45, dancer.vx * 0.02 + dancer.lean * 0.22));
-      const shoulderX = hipX + Math.sin(lean) * 58 + dancer.arch * 12;
-      const shoulderY = hipY - Math.cos(lean) * 58;
-      const headX = shoulderX + Math.sin(lean * 1.2) * 20;
-      const headY = shoulderY - 24;
+    function drawAngel(time) {
+      const rect = canvas.getBoundingClientRect();
+      const s = Math.min(1.08, Math.max(0.68, rect.height / 470));
 
-      // Pose offsets based on active dance move
-      let armLift = Math.sin(time * 0.003) * 12;
-      let legExtend = 0;
-      if (dancer.move === "arabesque") {
-        armLift = -28;
-        legExtend = 34;
-      } else if (dancer.move === "hover") {
-        armLift = -16;
-        legExtend = 10;
-      } else if (dancer.move === "dip") {
-        armLift = 20;
-      } else if (dancer.move === "vogue") {
-        armLift = -36;
-      }
+      const waveOffset = d.wave * Math.sin(time * 0.012);
+      const twerkBounce = d.twerk * Math.sin(time * 0.028) * 14;
+      const hipShift = d.twerk * Math.sin(time * 0.028) * 12 + waveOffset * 18;
+      const spinScaleX = Math.cos(d.spin) || 0.15;
+      const dropY = d.kneel * 56;
 
-      // Draw wings behind body
-      const lTip = drawWing(-1, shoulderX, shoulderY, time);
-      const rTip = drawWing(1, shoulderX, shoulderY, time);
+      ctx.save();
+      ctx.translate(d.x, d.y + dropY * s);
+      ctx.scale(s, s);
 
-      // Clean tapered ribbons (no mossy accumulation)
+      // Subtle pole behind dancer for arabesque/vogue reference feel
+      ctx.save();
+      const pg = ctx.createLinearGradient(0, -210, 0, 190);
+      pg.addColorStop(0, "rgba(255,255,255,0)");
+      pg.addColorStop(0.5, `hsla(${d.secHue}, 90%, 76%, 0.16)`);
+      pg.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.strokeStyle = pg;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(52, -210);
+      ctx.lineTo(52, 190);
+      ctx.stroke();
+      ctx.restore();
+
+      const sx = waveOffset * 12;
+      const sy = -42 + d.kneel * 18 + twerkBounce * 0.3;
+      const hx = hipShift;
+      const hy = 20 + twerkBounce;
+
+      // Wings drawn behind body
+      const lTip = drawWing(-1, sx, sy, time);
+      const rTip = drawWing(1, sx, sy, time);
+
+      // Ribbons
       const anchors = [
-        { x: headX, y: headY - 22 },
-        { x: hipX, y: hipY + 12 },
+        { x: sx, y: sy - 46 },
+        { x: hx, y: hy + 8 },
         lTip,
         rTip
       ];
       anchors.forEach((pt, idx) => {
-        const ribbon = dancer.ribbons[idx];
+        const ribbon = d.ribbons[idx];
         ribbon.push({ x: pt.x, y: pt.y });
-        if (ribbon.length > 26) ribbon.shift();
+        if (ribbon.length > 24) ribbon.shift();
         if (ribbon.length < 2) return;
-
-        const hue = idx % 2 === 0 ? dancer.hue : dancer.secondaryHue;
+        const hue = idx % 2 === 0 ? d.hue : d.secHue;
         for (let i = 1; i < ribbon.length; i++) {
           const t = i / ribbon.length;
-          ctx.strokeStyle = `hsla(${hue}, 95%, 70%, ${t * 0.34})`;
-          ctx.lineWidth = t * (idx === 1 ? 6 : 4);
+          ctx.strokeStyle = `hsla(${hue}, 95%, 70%, ${t * 0.36})`;
+          ctx.lineWidth = t * (idx === 1 ? 5.5 : 3.8);
           ctx.lineCap = "round";
           ctx.beginPath();
           ctx.moveTo(ribbon[i - 1].x, ribbon[i - 1].y);
@@ -560,123 +592,135 @@
         }
       });
 
-      // Sculpted silhouette body (dark velvet core + neon rim)
+      // Sculpted hourglass body with 3D-illusion pirouette scale
       ctx.save();
-      ctx.shadowColor = `hsla(${dancer.hue}, 100%, 64%, 0.85)`;
-      ctx.shadowBlur = 16;
-      ctx.fillStyle = "#0e0814";
-      ctx.strokeStyle = `hsla(${dancer.hue}, 96%, 76%, 0.95)`;
+      ctx.scale(Math.sign(spinScaleX) * Math.max(0.28, Math.abs(spinScaleX)), 1);
+      ctx.shadowColor = `hsla(${d.hue}, 100%, 64%, 0.9)`;
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = "#0b0610";
+      ctx.strokeStyle = `hsla(${d.hue}, 96%, 78%, 0.96)`;
       ctx.lineWidth = 2.4;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
 
-      // Torso hourglass contour
+      // Head + bowed head on kneel + halo
+      const headY = sy - 26 + d.kneel * 12;
+      const headX = sx + d.kneel * 12;
       ctx.beginPath();
-      ctx.moveTo(shoulderX - 16, shoulderY);
-      ctx.bezierCurveTo(
-        shoulderX - 12, shoulderY + 24,
-        hipX - 9, hipY - 22,
-        hipX - 19, hipY + 8
-      );
-      ctx.quadraticCurveTo(hipX, hipY + 22, hipX + 19, hipY + 8);
-      ctx.bezierCurveTo(
-        hipX + 9, hipY - 22,
-        shoulderX + 12, shoulderY + 24,
-        shoulderX + 16, shoulderY
-      );
-      ctx.quadraticCurveTo(shoulderX, shoulderY - 6, shoulderX - 16, shoulderY);
+      ctx.ellipse(headX, headY, 9.5, 11.5, d.kneel * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = `hsla(${d.secHue}, 98%, 82%, 0.92)`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(headX, headY - 21, 18, 4.8, d.kneel * 0.25, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Torso (curvy bust -> snatched waist -> flared hips)
+      ctx.strokeStyle = `hsla(${d.hue}, 96%, 78%, 0.96)`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(sx - 14, sy - 6);
+      ctx.bezierCurveTo(sx - 23, sy + 14, hx - 9, sy + 38, hx - 10, hy - 14);
+      ctx.bezierCurveTo(hx - 14, hy - 2, hx - 26, hy + 4, hx - 22, hy + 18);
+      ctx.quadraticCurveTo(hx, hy + 28, hx + 22, hy + 18);
+      ctx.bezierCurveTo(hx + 26, hy + 4, hx + 14, hy - 2, hx + 10, hy - 14);
+      ctx.bezierCurveTo(hx + 9, sy + 38, sx + 22, sy + 14, sx + 14, sy - 6);
+      ctx.quadraticCurveTo(sx, sy - 11, sx - 14, sy - 6);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Head silhouette
+      // Curved arms with wave ripple
+      const armWave = Math.sin(time * 0.014) * d.wave * 24;
+      ctx.lineWidth = 3.8;
       ctx.beginPath();
-      ctx.ellipse(headX, headY, 9.5, 11.5, lean * 0.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(sx - 14, sy);
+      ctx.quadraticCurveTo(sx - 38, sy + 16 + armWave, sx - 52, sy - 14 - armWave);
+      ctx.moveTo(sx + 14, sy);
+      ctx.quadraticCurveTo(sx + 38, sy - 12 - armWave, sx + 52, sy - 34 + armWave);
       ctx.stroke();
 
-      // Floating halo
-      ctx.shadowBlur = 18;
-      ctx.strokeStyle = `hsla(${dancer.secondaryHue}, 98%, 80%, 0.9)`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(headX, headY - 20, 17, 4.8, lean * 0.35, 0, Math.PI * 2);
-      ctx.stroke();
+      // Legs + stiletto heels (or kneeling pose on "hell")
+      ctx.lineWidth = 4.6;
+      if (d.kneel > 0.35) {
+        // Kneeling on stage floor
+        ctx.beginPath();
+        ctx.moveTo(hx - 12, hy + 16);
+        ctx.quadraticCurveTo(hx - 30, hy + 52, hx - 12, hy + 68);
+        ctx.lineTo(hx + 22, hy + 68);
+        ctx.moveTo(hx + 12, hy + 16);
+        ctx.quadraticCurveTo(hx + 28, hy + 50, hx + 6, hy + 68);
+        ctx.stroke();
+      } else {
+        const legExt = d.move === "arabesque" ? 38 : 0;
+        const lKneeY = hy + 62;
+        const rKneeY = hy + 58 - legExt * 0.4;
+        // Left leg + heel
+        ctx.beginPath();
+        ctx.moveTo(hx - 11, hy + 16);
+        ctx.quadraticCurveTo(hx - 28, lKneeY - 10, hx - 22, lKneeY + 46);
+        ctx.lineTo(hx - 30, lKneeY + 54);
+        ctx.moveTo(hx - 22, lKneeY + 46);
+        ctx.lineTo(hx - 19, lKneeY + 55);
+        // Right leg + heel
+        ctx.moveTo(hx + 11, hy + 16);
+        ctx.quadraticCurveTo(hx + 28 + legExt * 0.5, rKneeY - 8, hx + 20 + legExt, rKneeY + 44 - legExt * 0.6);
+        ctx.lineTo(hx + 28 + legExt, rKneeY + 52 - legExt * 0.6);
+        ctx.stroke();
+      }
 
-      // Graceful curved arms
-      ctx.strokeStyle = `hsla(${dancer.hue}, 96%, 76%, 0.92)`;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(shoulderX - 15, shoulderY + 2);
-      ctx.quadraticCurveTo(shoulderX - 42, shoulderY + 18 + armLift * 0.5, shoulderX - 58, shoulderY - 12 + armLift);
-      ctx.moveTo(shoulderX + 15, shoulderY + 2);
-      ctx.quadraticCurveTo(shoulderX + 42, shoulderY + 14 - armLift * 0.4, shoulderX + 60, shoulderY - 20 - armLift * 0.6);
-      ctx.stroke();
-
-      // Elongated curved legs
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(hipX - 9, hipY + 12);
-      ctx.quadraticCurveTo(hipX - 22, hipY + 58, hipX - 14 - legExtend * 0.4, hipY + 104);
-      ctx.moveTo(hipX + 9, hipY + 12);
-      ctx.quadraticCurveTo(hipX + 24 + legExtend * 0.5, hipY + 54 - legExtend * 0.4, hipX + 18 + legExtend, hipY + 96 - legExtend * 0.7);
-      ctx.stroke();
-
+      ctx.restore();
       ctx.restore();
     }
 
     function draw(time = 0) {
       const rect = canvas.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
+      ctx.fillStyle = "rgba(6, 6, 11, 0.36)";
+      ctx.fillRect(0, 0, rect.width, rect.height);
 
-      // Stronger clear prevents trail buildup into a solid blob
-      ctx.fillStyle = "rgba(7, 8, 13, 0.36)";
-      ctx.fillRect(0, 0, w, h);
-
-      const cx = w * 0.5;
-      const cy = h * 0.52;
-      if (dancer.suspend > 0) {
-        dancer.suspend = Math.max(0, dancer.suspend - 0.02);
-      } else {
-        dancer.vx += (cx - dancer.x) * 0.008;
-        dancer.vy += (cy - dancer.y) * 0.008;
+      const cx = rect.width * 0.5;
+      const cy = rect.height * 0.52;
+      if (d.suspend > 0) d.suspend = Math.max(0, d.suspend - 0.02);
+      else {
+        d.vx += (cx - d.x) * 0.01;
+        d.vy += (cy - d.y) * 0.01;
       }
-      dancer.vx *= 0.9;
-      dancer.vy *= 0.9;
-      dancer.x += dancer.vx;
-      dancer.y += dancer.vy;
-      dancer.lean *= 0.92;
-      dancer.arch *= 0.94;
-      dancer.twist *= 0.9;
-      dancer.energy = Math.max(0.18, dancer.energy * 0.99);
-      dancer.wingFlap = Math.max(0, dancer.wingFlap * 0.96);
-      dancer.wingSpread += (0.65 - dancer.wingSpread) * 0.03;
-      dancer.hue += (dancer.targetHue - dancer.hue) * 0.05;
-      dancer.secondaryHue += (dancer.targetSecondaryHue - dancer.secondaryHue) * 0.05;
+      d.vx *= 0.9; d.vy *= 0.9;
+      d.x += d.vx; d.y += d.vy;
 
-      if (dancer.moveTimer > 0) {
-        dancer.moveTimer -= 0.016;
-        if (dancer.moveTimer <= 0) setMove("glide", 0);
+      d.spin += d.spinVel;
+      d.spinVel *= 0.95;
+      if (Math.abs(d.spinVel) < 0.005) d.spin *= 0.88;
+
+      d.twerk = Math.max(0, d.twerk * 0.975);
+      d.wave = Math.max(0, d.wave * 0.975);
+      d.kneel = d.move === "kneel" ? Math.min(1, d.kneel + 0.06) : Math.max(0, d.kneel * 0.94);
+      d.wingFlap = Math.max(0, d.wingFlap * 0.94);
+      d.wingFlutter = Math.max(0, d.wingFlutter - 0.03);
+      d.wingSpread += (0.7 - d.wingSpread) * 0.03;
+      d.hue += (d.targetHue - d.hue) * 0.06;
+      d.secHue += (d.targetSecHue - d.secHue) * 0.06;
+
+      if (d.moveTimer > 0) {
+        d.moveTimer -= 0.016;
+        if (d.moveTimer <= 0) setMove("glide", 0);
       }
 
-      // Ghost text
       for (let i = ghostTexts.length - 1; i >= 0; i--) {
         const g = ghostTexts[i];
         g.y += g.vy;
-        g.alpha -= 0.008;
-        if (g.alpha <= 0) {
-          ghostTexts.splice(i, 1);
-          continue;
-        }
+        g.alpha -= 0.009;
+        if (g.alpha <= 0) { ghostTexts.splice(i, 1); continue; }
         ctx.save();
         ctx.font = `600 ${g.size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        ctx.fillStyle = `hsla(${g.hue}, 95%, 78%, ${g.alpha * 0.55})`;
+        ctx.fillStyle = `hsla(${g.hue}, 96%, 80%, ${g.alpha * 0.55})`;
         ctx.fillText(g.text, g.x, g.y);
         ctx.restore();
       }
 
-      drawAngelSilhouette(time);
+      drawAngel(time);
       requestAnimationFrame(draw);
     }
     requestAnimationFrame(draw);
