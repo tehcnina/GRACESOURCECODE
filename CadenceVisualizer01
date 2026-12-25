@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>#GraceSourceCode // Kinetic Text Visualizer</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: rgba(18, 22, 31, 0.88);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #eef2f7;
+      --muted: #9aa5b8;
+      --accent: #7dd3fc;
+      --pulse: #f472b6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 100vh;
+    }
+    header, footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      border-bottom: none;
+      gap: 12px;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select {
+      background: #171c28;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    .badge {
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.ok { color: #86efac; border-color: rgba(134, 239, 172, 0.4); }
+    canvas {
+      width: 100%;
+      height: 100%;
+      min-height: 320px;
+      display: block;
+    }
+    textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      background: #0f131c;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+    }
+    .console-wrap { flex: 1 1 420px; display: flex; flex-direction: column; gap: 8px; }
+    .playback-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    progress { flex: 1 1 160px; height: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>#GraceSourceCode</strong>
+      <span class="badge" id="audioStatus">Audio: Standby</span>
+    </div>
+    <div class="controls">
+      <button id="soundToggle" type="button">Sound: ON</button>
+      <button id="testSoundBtn" type="button">Test Sound</button>
+      <button id="sampleBtn" type="button">Run Sample</button>
+      <button id="clearBtn" type="button">Clear</button>
+    </div>
+  </header>
+
+  <canvas id="stage"></canvas>
+
+  <footer>
+    <div class="console-wrap">
+      <textarea id="editor" placeholder="Type with punctuation (., ,, —, ..., ->) to choreograph..."></textarea>
+      <div class="playback-row">
+        <button id="playBtn" type="button">Play Back</button>
+        <button id="recBtn" type="button">REC</button>
+        <select id="speedSelect" aria-label="Playback speed">
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2x</option>
+        </select>
+        <progress id="progressBar" value="0" max="1"></progress>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const SAMPLE = "if attention collapses the wave -> then 3N3RG¥ flows down the road you chose. ... #GraceSourceCode";
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const editor = document.getElementById("editor");
+    const audioStatus = document.getElementById("audioStatus");
+    const soundToggle = document.getElementById("soundToggle");
+    const testSoundBtn = document.getElementById("testSoundBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const playBtn = document.getElementById("playBtn");
+    const recBtn = document.getElementById("recBtn");
+    const speedSelect = document.getElementById("speedSelect");
+    const progressBar = document.getElementById("progressBar");
+
+    let soundEnabled = true;
+    let audioCtx = null;
+    let masterGain = null;
+    let destNode = null;
+
+    let dancer = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, scale: 1, hue: 195, trail: [], suspend: 0 };
+    let events = [];
+    let isPlaying = false;
+    let playTimer = null;
+    let lastInputTime = performance.now();
+
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!dancer.x && !dancer.y) {
+        dancer.x = rect.width / 2;
+        dancer.y = rect.height / 2;
+      }
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.55;
+        masterGain.connect(audioCtx.destination);
+        if (audioCtx.createMediaStreamDestination) {
+          destNode = audioCtx.createMediaStreamDestination();
+          masterGain.connect(destNode);
+        }
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      updateAudioBadge();
+    }
+
+    function updateAudioBadge() {
+      if (!audioCtx) {
+        audioStatus.textContent = "Audio: Standby";
+        audioStatus.className = "badge";
+        return;
+      }
+      const running = audioCtx.state === "running";
+      audioStatus.textContent = running ? "Audio: Running" : "Audio: " + audioCtx.state;
+      audioStatus.className = running ? "badge ok" : "badge";
+    }
+
+    function playTone(freq, duration = 0.14, type = "sine", vol = 0.25) {
+      if (!soundEnabled) return;
+      unlockAudio();
+      if (!audioCtx || audioCtx.state !== "running") return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playTestChord() {
+      unlockAudio();
+      [523.25, 659.25, 783.99].forEach((f, i) => {
+        setTimeout(() => playTone(f, 0.25, "triangle", 0.35), i * 90);
+      });
+    }
+
+    function triggerChoreography(text, record = true) {
+      const now = performance.now();
+      const delta = Math.min(1600, Math.max(80, now - lastInputTime));
+      lastInputTime = now;
+      if (record && !isPlaying) {
+        events.push({ text, delta });
+      }
+
+      const tail = text.slice(-4);
+      const ch = text.slice(-1);
+      if (tail.includes("->")) {
+        dancer.vx += 11;
+        dancer.hue = 330;
+        playTone(660, 0.18, "sawtooth", 0.2);
+      } else if (tail.includes("...")) {
+        dancer.suspend = 1.2;
+        dancer.hue = 265;
+        playTone(392, 0.4, "sine", 0.22);
+      } else if (ch === "." || ch === "!" || ch === "?") {
+        dancer.vy += 9;
+        dancer.scale = 0.85;
+        playTone(220, 0.22, "triangle", 0.3);
+      } else if (ch === ",") {
+        dancer.angle += 0.35;
+        dancer.vx += 4;
+        playTone(440, 0.12, "sine", 0.22);
+      } else if (ch === "—" || ch === "-") {
+        dancer.vx *= -1.4;
+        dancer.hue = 45;
+        playTone(587.33, 0.14, "square", 0.14);
+      } else if (ch) {
+        dancer.vy -= 2.2;
+        playTone(330 + (ch.charCodeAt(0) % 12) * 24, 0.07, "sine", 0.1);
+      }
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      clearTimeout(playTimer);
+      playBtn.textContent = "Play Back";
+      progressBar.value = 0;
+    }
+
+    function startPlayback() {
+      if (!events.length) {
+        if (!editor.value.trim()) return;
+        events = editor.value.split("").map((_, i) => ({
+          text: editor.value.slice(0, i + 1),
+          delta: 95
+        }));
+      }
+      unlockAudio();
+      stopPlayback();
+      isPlaying = true;
+      playBtn.textContent = "Pause";
+      let idx = 0;
+      const speed = parseFloat(speedSelect.value) || 1;
+
+      const step = () => {
+        if (!isPlaying || idx >= events.length) {
+          stopPlayback();
+          return;
+        }
+        const ev = events[idx];
+        editor.value = ev.text;
+        triggerChoreography(ev.text, false);
+        idx += 1;
+        progressBar.value = idx / events.length;
+        playTimer = setTimeout(step, Math.max(25, ev.delta / speed));
+      };
+      step();
+    }
+
+    function toggleRecording() {
+      if (isRecording && mediaRecorder) {
+        mediaRecorder.stop();
+        isRecording = false;
+        recBtn.textContent = "REC";
+        return;
+      }
+      if (!window.MediaRecorder || !canvas.captureStream) {
+        alert("Screen/canvas recording is not supported in this browser.");
+        return;
+      }
+      unlockAudio();
+      const canvasStream = canvas.captureStream(30);
+      const tracks = [...canvasStream.getVideoTracks()];
+      if (destNode && destNode.stream) {
+        tracks.push(...destNode.stream.getAudioTracks());
+      }
+      const combined = new MediaStream(tracks);
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(combined);
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+      };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "grace-source-code.webm";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      };
+      mediaRecorder.start();
+      isRecording = true;
+      recBtn.textContent = "STOP";
+    }
+
+    soundToggle.addEventListener("click", () => {
+      unlockAudio();
+      soundEnabled = !soundEnabled;
+      soundToggle.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+    });
+    testSoundBtn.addEventListener("click", playTestChord);
+    clearBtn.addEventListener("click", () => {
+      stopPlayback();
+      editor.value = "";
+      events = [];
+      dancer.trail = [];
+    });
+    sampleBtn.addEventListener("click", () => {
+      unlockAudio();
+      stopPlayback();
+      events = SAMPLE.split("").map((_, i) => ({
+        text: SAMPLE.slice(0, i + 1),
+        delta: 85
+      }));
+      startPlayback();
+    });
+    playBtn.addEventListener("click", () => (isPlaying ? stopPlayback() : startPlayback()));
+    recBtn.addEventListener("click", toggleRecording);
+
+    editor.addEventListener("input", () => {
+      unlockAudio();
+      triggerChoreography(editor.value, true);
+    });
+
+    function draw() {
+      const rect = canvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      ctx.fillStyle = "rgba(11, 13, 18, 0.22)";
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h / 2;
+      if (dancer.suspend > 0) {
+        dancer.suspend = Math.max(0, dancer.suspend - 0.02);
+      } else {
+        dancer.vx += (cx - dancer.x) * 0.008;
+        dancer.vy += (cy - dancer.y) * 0.008;
+      }
+      dancer.vx *= 0.92;
+      dancer.vy *= 0.92;
+      dancer.x += dancer.vx;
+      dancer.y += dancer.vy;
+      dancer.angle *= 0.94;
+      dancer.scale += (1 - dancer.scale) * 0.08;
+
+      dancer.trail.push({ x: dancer.x, y: dancer.y, hue: dancer.hue });
+      if (dancer.trail.length > 48) dancer.trail.shift();
+
+      for (let i = 1; i < dancer.trail.length; i++) {
+        const p0 = dancer.trail[i - 1];
+        const p1 = dancer.trail[i];
+        ctx.strokeStyle = `hsla(${p1.hue}, 85%, 65%, ${i / dancer.trail.length * 0.5})`;
+        ctx.lineWidth = (i / dancer.trail.length) * 6;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.translate(dancer.x, dancer.y);
+      ctx.rotate(dancer.angle);
+      ctx.scale(dancer.scale, dancer.scale);
+      ctx.fillStyle = `hsl(${dancer.hue}, 90%, 70%)`;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
